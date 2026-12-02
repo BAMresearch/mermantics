@@ -798,6 +798,29 @@ test.each(["first", "second", "same batch"])("overlapping patterns keep independ
   expect(reopened.warnings).toEqual([]);
 });
 
+test.each(["process", "mse", "comp"] as const)("dragging a process shape uses the %s session's palette", async (modeId) => {
+  const mode = { ...MODES[modeId], options: false, examples: plain.examples };
+  await mount(mode);
+  await act(async () => container.querySelector<HTMLButtonElement>("button.shape.kind-process")!.click());
+  const clicked = mocks.nodes.at(-1)!;
+  const drop = new Event("drop", { bubbles: true, cancelable: true });
+  Object.assign(drop, { clientX: 300, clientY: 200, dataTransfer: {
+    getData: (type: string) => type === "application/mermantics-shape" ? "process" : "",
+  } });
+  await act(async () => container.querySelector("main.canvas")!.dispatchEvent(drop));
+  const dropped = mocks.nodes.at(-1)!;
+  expect(dropped.id).not.toBe(clicked.id);
+  expect(dropped.data).toMatchObject({
+    name: clicked.data.name, kind: clicked.data.kind,
+    classId: clicked.data.classId, classLabel: clicked.data.classLabel,
+  });
+  if (modeId === "process") {
+    expect(dropped.data.classId).toBe("");
+    expect(dropped.data.classLabel).toBe("");
+    expect(toMermaid([dropped], [])).not.toContain("COB_0000035");
+  }
+});
+
 test("a palette box added in the same batch as a pattern completion keeps its own ID", async () => {
   await mount({ ...plain, patterns: true, shapes: MSE_SHAPES });
   const pending = deferred<Box[]>();

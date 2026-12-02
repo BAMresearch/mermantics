@@ -39,7 +39,7 @@ import { onLeaving, saveDiagram, savedDiagram } from "./saved.js";
 import { checkStatus, Compare, OptionBar, OptionPanel, TermsTree } from "./OptionsPanel.js";
 import { EMPTY_VIEW, newOptionId, nextLetter, originalView, readState, resultsMarkdown, VIEWS, type DesignOption,
          type OptionsState, type ViewId } from "./options.js";
-import { datastoreLinkOrder, DATASTORE_LINKS, IS_ATTACHED_TO, IS_CHILD_OF, IS_PARENT_OF, KIND_BY_ANCESTOR, openbisFor, shapeOf, statusOf,
+import { datastoreLinkOrder, DATASTORE_LINKS, IS_ATTACHED_TO, IS_CHILD_OF, IS_PARENT_OF, KIND_BY_ANCESTOR, openbisFor, statusOf,
          type Shape, type ShapeKind } from "./palette.js";
 import { BUILT_IN, checkUses, importPattern, instantiate, loadMine, patternFromSelection, readUses, remapInsertion, saveMine, slug,
          type Pattern, type PatternUse } from "./patterns.js";
@@ -710,8 +710,9 @@ export function App({ mode, onHome }: { mode: Mode; onHome: () => void }) {
     }
     const kind = e.dataTransfer.getData("application/mermantics-shape") as ShapeKind;
     if (!kind) return;
-    addBox(shapeOf(kind), at);
-  }, [addBox, allPatterns, flow, insertPattern]);
+    const shape = [...mode.shapes, ...mode.extraShapes].find((s) => s.kind === kind);
+    if (shape) addBox(shape, at);
+  }, [addBox, allPatterns, flow, insertPattern, mode.shapes, mode.extraShapes]);
 
   const keepPattern = useCallback((text: string, name: string) => {
     try {
