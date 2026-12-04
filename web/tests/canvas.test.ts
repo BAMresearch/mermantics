@@ -35,6 +35,26 @@ test.each(NAMES)("%s: import then export keeps what the checker sees", (name) =>
   expect(meaning(again)).toEqual(meaning(text));
 });
 
+test.each([true, false])("cleared arrow names export without an empty label (own=%s)", (own) => {
+  const { boxes, arrows } = fromMermaid('flowchart TB\n A["x"]\n B["y"]\n A -. "related to" .-> B');
+  Object.assign(arrows[0]!.data!, { own, name: "", words: "" });
+  const text = toMermaid(boxes, arrows);
+  expect(text.split("\n")).toContain("    A -.-> B");
+  expect(text).not.toContain('-. "" .->');
+  const back = fromMermaid(text);
+  expect(back.warnings).toEqual([]);
+  expect(back.arrows).toHaveLength(1);
+  expect(back.arrows[0]).toMatchObject({ source: "A", target: "B", data: { kind: "relation", name: "", curie: "", words: "" } });
+});
+
+test.each([true, false])("cleared arrow names retain their ontology ID (own=%s)", (own) => {
+  const { boxes, arrows } = fromMermaid('flowchart TB\n A["x"]\n B["y"]\n A -. "has participant<br>RO_0000057" .-> B');
+  Object.assign(arrows[0]!.data!, { own, name: "", words: "" });
+  const text = toMermaid(boxes, arrows);
+  expect(text.split("\n")).toContain('    A -. "RO_0000057" .-> B');
+  expect(fromMermaid(text).arrows[0]!.data!.curie).toBe("RO_0000057");
+});
+
 test("box positions survive a round trip", () => {
   const imported = fromMermaid(example("process-example.mmd"));
   expect(imported.positioned).toBe(false);
