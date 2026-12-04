@@ -241,7 +241,9 @@ export function toMermaid(boxes: Box[], arrows: Arrow[], useCase: UseCase = empt
       const label = d.own
         ? [d.words, d.curie ? `${d.curie} ${d.name}`.trim() : ""].filter((x) => x).map((x) => edit.escapeText(x)).join("<br>")
         : edit.writeArrowLabel({ name: d.name, curie: d.curie, lines: [] });
-      out.push(`    ${a.source} -. "${label}" .-> ${a.target}`);
+      out.push(label
+        ? `    ${a.source} -. "${label}" .-> ${a.target}`
+        : `    ${a.source} -.-> ${a.target}`);
     }
   }
   const used = new Set(boxes.map((b) => styleClass(b.data)));
