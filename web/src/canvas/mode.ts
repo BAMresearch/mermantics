@@ -116,14 +116,6 @@ export const MODES: Record<ModeId, Mode> = {
   },
 };
 
-/** Retained for recovery of workshop files saved before the simplified canvas. */
-export const LEGACY_COMPUTATIONS: Mode = {
-  ...MODES.comp, title: "Semantic Pattern Design (legacy)",
-  options: true, storageKey: "mermantics-comp-options",
-};
-export const STORAGE_MODES = [...Object.values(MODES), LEGACY_COMPUTATIONS,
-  { ...MODES.comp, title: "Computations (legacy)", storageKey: "mermantics-comp-canvas" }];
-
 // Earlier versions remembered the last section here and skipped the start page; it is cleared.
 const OLD_CHOSEN_KEY = "mermantics-mode";
 
@@ -132,13 +124,13 @@ function isModeId(v: unknown): v is ModeId {
 }
 
 /**
- * The section from the URL (?mode=process, ?mode=mse, ?mode=datastore or ?mode=comp), else none, so a plain link always
+ * The section from the URL (?mode=process, ?mode=mse, ?mode=datastore or ?mode=pattern-lab), else none, so a plain link always
  * opens the start page.
  */
 export function initialMode(): ModeId | null {
   try { localStorage.removeItem(OLD_CHOSEN_KEY); } catch { /* storage can be off */ }
   const fromUrl = new URLSearchParams(location.search).get("mode");
-  return fromUrl === "pattern-lab" ? "comp" : isModeId(fromUrl) ? fromUrl : null;
+  return fromUrl === "pattern-lab" ? "comp" : fromUrl !== "comp" && isModeId(fromUrl) ? fromUrl : null;
 }
 
 /** Show the section in the URL, so reloading or sharing the link opens the same section. */

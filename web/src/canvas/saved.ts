@@ -9,7 +9,7 @@
 
 import { pendingSaves, readStored, writeStored } from "./persistence.js";
 
-import { STORAGE_MODES } from "./mode.js";
+import { MODES } from "./mode.js";
 
 export function saveDiagram(key: string, text: string) {
   return writeStored("session", key, text);
@@ -22,7 +22,7 @@ export function savedDiagram(key: string): string | null {
 /** Is there work in this tab, in any section, that closing the tab would lose? */
 export function hasWork(): boolean {
   if (pendingSaves().length) return true;
-  try { return STORAGE_MODES.some((m) => sessionStorage.getItem(m.storageKey) !== null); } catch { return false; }
+  try { return Object.values(MODES).some((m) => sessionStorage.getItem(m.storageKey) !== null); } catch { return false; }
 }
 
 /**

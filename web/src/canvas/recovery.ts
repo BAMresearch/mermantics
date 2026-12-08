@@ -1,5 +1,4 @@
-import { STORAGE_MODES } from "./mode.js";
-import { isOptionsState, VIEWS } from "./options.js";
+import { MODES } from "./mode.js";
 import { validateRecoveryDiagram } from "./recoveryDiagram.js";
 import { isRecord } from "./validation.js";
 import { MINE_KEY, importPattern, isPatternSource, readMeta, readMine, storedPatterns } from "./patterns.js";
@@ -7,7 +6,7 @@ import { type PendingSave, writeStored } from "./persistence.js";
 
 export function recoveryLabel(entry: PendingSave): string {
   return entry.area === "local" ? "Custom patterns"
-    : STORAGE_MODES.find((m) => m.storageKey === entry.key)?.title ?? "Diagram";
+    : Object.values(MODES).find((m) => m.storageKey === entry.key)?.title ?? "Diagram";
 }
 
 export function recoveryFile(entries: readonly PendingSave[]): string {
@@ -64,17 +63,9 @@ export function readRecovery(text: string): PendingSave[] {
           });
         });
       } else if (entry.area === "session") {
-        const mode = STORAGE_MODES.find((m) => m.storageKey === entry.key);
+        const mode = Object.values(MODES).find((m) => m.storageKey === entry.key);
         if (!mode) throw new Error("Unknown diagram destination.");
-        inContext(mode.title, () => {
-          if (mode.options) {
-            const options: unknown = JSON.parse(text);
-            if (!isOptionsState(options)) throw new Error("Invalid computation options or workshop notes.");
-            for (const option of options.options) for (const view of VIEWS) {
-              inContext(`${option.title || option.id} / ${view.title}`, () => validateRecoveryDiagram(option.views[view.id]));
-            }
-          } else validateRecoveryDiagram(text);
-        });
+        inContext(mode.title, () => validateRecoveryDiagram(text));
       } else throw new Error("Unknown recovery destination.");
       return { area: entry.area, key: entry.key, text } as PendingSave;
     });

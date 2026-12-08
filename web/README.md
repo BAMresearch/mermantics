@@ -177,7 +177,7 @@ The canvas has four sections, set up in `src/canvas/mode.ts`: Model anything (pl
 shapes and relations, no ontology, no checks), Explore PMDco (PMDco,
 checked as you draw), BAM Data Store (openBIS object types, no ontology) and Pattern Design Lab
 (domain-neutral concepts, relationships and reusable patterns). The start page picks one; `?mode=process`,
-`?mode=mse`, `?mode=datastore` or `?mode=pattern-lab` (or the legacy `?mode=comp`) in the URL opens a section directly. Each
+`?mode=mse`, `?mode=datastore` or `?mode=pattern-lab` in the URL opens a section directly. Each
 section keeps its own diagram in the browser tab (`src/canvas/saved.ts`): reloading or going
 back to the page keeps it, a new tab starts from the current examples, and nothing is kept
 until something is changed. Closing a tab that holds work asks first.
@@ -188,9 +188,7 @@ save reusable patterns, and import/export pattern files. No PMDco classes are as
 loaded by the lab, and it does not claim ontology validation. PMDco modelling and checks
 remain available in Explore PMDco.
 
-The lab uses `mermantics-pattern-lab-canvas`. Earlier computation diagrams and workshop
-options retain their original storage keys and recovery support. Legacy option modules
-and templates remain for compatibility, outside the lab interface.
+The lab stores its diagram under `mermantics-pattern-lab-canvas`.
 
 Document replacement and layout are coordinated in `src/canvas/document.ts` and `App.tsx`.
 Every open (including New, Import, Examples and option resets) invalidates work for the

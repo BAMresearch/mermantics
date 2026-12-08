@@ -5,8 +5,7 @@ import { createRoot, type Root } from "react-dom/client";
 import { pendingSaves, readStored, retrySaves, subscribeSaves, writeStored } from "../src/canvas/persistence.js";
 import { hasWork, saveDiagram, savedDiagram } from "../src/canvas/saved.js";
 import { BUILT_IN, loadMine, MINE_KEY, saveMine } from "../src/canvas/patterns.js";
-import { LEGACY_COMPUTATIONS, MODES } from "../src/canvas/mode.js";
-import { freshState } from "../src/canvas/options.js";
+import { MODES } from "../src/canvas/mode.js";
 import { downloadRecovery, readRecovery, recoveryFile, recoverySources, restoreRecovery } from "../src/canvas/recovery.js";
 import { SaveNotice } from "../src/canvas/SaveNotice.js";
 import { Start } from "../src/canvas/Start.js";
@@ -91,18 +90,15 @@ test("subscribers receive changes, without repeated notifications for the same f
   stop();
 });
 
-test("recovery round trip preserves all options, notes, diagrams and custom patterns", () => {
+test("recovery round trip preserves lab diagrams and custom patterns", () => {
   failSession = true; failLocal = true;
-  const state = freshState(); state.useCase.title = "Workshop";
-  state.options[0]!.views.terms = diagram;
-  state.options[1]!.why = "Reason for this choice";
-  saveDiagram(LEGACY_COMPUTATIONS.storageKey, JSON.stringify(state));
+  saveDiagram(MODES.comp.storageKey, diagram);
   saveDiagram(key, diagram); saveMine([pattern]);
   const backup = recoveryFile(pendingSaves());
   expect(readRecovery(backup)).toHaveLength(3);
   failSession = false; failLocal = false; retrySaves(); session.clear(); local.clear();
   restoreRecovery(backup);
-  expect(JSON.parse(session.get(LEGACY_COMPUTATIONS.storageKey)!)).toEqual(state);
+  expect(session.get(MODES.comp.storageKey)).toBe(diagram);
   expect(savedDiagram(key)).toBe(diagram);
   expect(loadMine().map((p) => p.text)).toEqual([pattern.text]);
 });
@@ -118,7 +114,7 @@ test.each([
   { format: "other", version: 1, entries: [] },
   { format: "mermantics-recovery", version: 3, entries: [] },
   { format: "mermantics-recovery", version: 1, entries: [{ area: "local", key: "unrelated", text: "bad" }] },
-  { format: "mermantics-recovery", version: 1, entries: [{ area: "session", key: LEGACY_COMPUTATIONS.storageKey, text: '{"options": []}' }] },
+  { format: "mermantics-recovery", version: 1, entries: [{ area: "session", key: MODES.comp.storageKey, text: '{"options": []}' }] },
   { format: "mermantics-recovery", version: 1, entries: [{ area: "local", key: MINE_KEY, text: '["not a pattern"]' }] },
 ])("invalid recovery files cause no partial writes (%j)", (bad) => {
   const input = { ...bad, entries: [{ area: "session", key, text: diagram }, ...bad.entries] };
@@ -208,14 +204,12 @@ test.each([
   'flowchart TB\n%% mermantics-kind-names []',
   'flowchart TB\n%% mermantics-pattern-uses [null]',
   'flowchart TB\n%% mermantics-layout {}\n%% mermantics-layout {}',
-])("corrupt diagram or computation view cannot overwrite any stored work (%s)", (text) => {
+])("corrupt diagram or lab sketch cannot overwrite any stored work (%s)", (text) => {
   session.set(key, diagram);
   session.set(MODES.datastore.storageKey, diagram);
-  const options = freshState();
-  options.options[0]!.views.terms = text;
   for (const entry of [
     { area: "session" as const, key, text },
-    { area: "session" as const, key: LEGACY_COMPUTATIONS.storageKey, text: JSON.stringify(options) },
+    { area: "session" as const, key: MODES.comp.storageKey, text },
   ]) {
     const backup = recoveryFile([
       { area: "session", key: MODES.datastore.storageKey, text: 'flowchart TB\nB["Replacement"]' }, entry,
@@ -223,7 +217,7 @@ test.each([
     expect(() => restoreRecovery(backup)).toThrow("not a supported");
     expect(session.get(key)).toBe(diagram);
     expect(session.get(MODES.datastore.storageKey)).toBe(diagram);
-    expect(session.has(LEGACY_COMPUTATIONS.storageKey)).toBe(false);
+    expect(session.has(MODES.comp.storageKey)).toBe(false);
     expect(pendingSaves()).toHaveLength(0);
   }
 });
@@ -315,13 +309,15 @@ test("downloads preserve legacy pattern source and duplicate IDs without blockin
   } finally { vi.useRealTimers(); }
 });
 
-test("recovery errors identify the section, option/view, or pattern and retain the reason", () => {
+test("recovery errors identify the section or pattern and retain the reason", () => {
   const invalid = 'flowchart TB\n%% mermantics-layout null';
   expect(() => readRecovery(recoveryFile([{ area: "session", key, text: invalid }]))).toThrow(/Model anything: Invalid mermantics-layout/);
   expect(() => readRecovery(recoveryFile([{ area: "local", key: MINE_KEY,
     text: JSON.stringify([pattern.text + "\n%% mermantics-usecase null"]) }]))).toThrow(/Custom patterns:.*Invalid mermantics-usecase/);
-  const options = freshState();
-  options.options[0]!.title = "My option";
-  options.options[0]!.views.terms = invalid;
-  expect(() => readRecovery(recoveryFile([{ area: "session", key: LEGACY_COMPUTATIONS.storageKey, text: JSON.stringify(options) }]))).toThrow(/My option \/ Terms: Invalid mermantics-layout/);
+  expect(() => readRecovery(recoveryFile([{ area: "session", key: MODES.comp.storageKey, text: invalid }]))).toThrow(/Pattern Design Lab: Invalid mermantics-layout/);
+});
+
+
+test.each(["mermantics-comp-options", "mermantics-comp-canvas"])("retired storage destination %s is not restored", (key) => {
+  expect(() => readRecovery(recoveryFile([{ area: "session", key, text: diagram }]))).toThrow("Unknown diagram destination");
 });

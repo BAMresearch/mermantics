@@ -2,7 +2,7 @@ import { expect, test } from "vitest";
 import { validateRecoveryDiagram } from "../src/canvas/recoveryDiagram.js";
 import { emptyUseCase, fromMermaid, toMermaid } from "../src/canvas/model.js";
 import { BUILT_IN, instantiate, patternFromSelection } from "../src/canvas/patterns.js";
-import { freshState, VIEWS, VERDICTS } from "../src/canvas/options.js";
+import { freshState } from "../src/canvas/options.js";
 import { MODES } from "../src/canvas/mode.js";
 import { readRecovery, recoveryFile } from "../src/canvas/recovery.js";
 import { MAX_POSITION_COORDINATE } from "../src/canvas/validation.js";
@@ -85,13 +85,17 @@ test("exported workshop metadata and a pattern with deleted boxes remain recover
   expect(() => validateRecoveryDiagram(text)).not.toThrow();
 });
 
-test("every declared verdict and empty computation view is supported", () => {
-  const state = freshState();
-  for (const verdict of VERDICTS) {
-    state.options[0]!.verdict = verdict.id;
-    for (const view of VIEWS) state.options[0]!.views[view.id] = "";
-    expect(() => readRecovery(recoveryFile([{ area: "session", key: MODES.comp.storageKey, text: JSON.stringify(state) }]))).not.toThrow();
-  }
+test.each(["", "flowchart LR\n", ...MODES.comp.examples.map((example) => example.text)])(
+  "pattern lab diagrams can be recovered (%j)", (text) => {
+    const entries = [{ area: "session" as const, key: MODES.comp.storageKey, text }];
+    expect(readRecovery(recoveryFile(entries))).toEqual(entries);
+  },
+);
+
+test("workshop options cannot be restored as a pattern lab diagram", () => {
+  expect(() => readRecovery(recoveryFile([
+    { area: "session", key: MODES.comp.storageKey, text: JSON.stringify(freshState()) },
+  ]))).toThrow("Pattern Design Lab: Invalid flowchart header");
 });
 
 test("Mermaid frontmatter uses the parser's supported boundary", () => {

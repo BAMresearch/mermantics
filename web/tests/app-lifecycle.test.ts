@@ -84,7 +84,7 @@ import * as recovery from "../src/canvas/recovery.js";
 import { BUILT_IN, MINE_KEY, loadMine, readUses } from "../src/canvas/patterns.js";
 import { Start } from "../src/canvas/Start.js";
 import { App } from "../src/canvas/App.js";
-import { LEGACY_COMPUTATIONS, MODES, type Mode } from "../src/canvas/mode.js";
+import { MODES, type Mode } from "../src/canvas/mode.js";
 import { readState } from "../src/canvas/options.js";
 import { fromMermaid, toMermaid } from "../src/canvas/model.js";
 
@@ -1165,28 +1165,6 @@ test.each([false, true])("recovery download flushes a pending edit even if stora
   expect(entries.find((p) => p.key === plain.storageKey)!.text).toContain("Newest edit before debounce");
   expect(pendingSaves()).toHaveLength(recovers ? 0 : 1);
 });
-
-test("computations recovery flushes the canvas and retains other option views", async () => {
-  const mode = { ...LEGACY_COMPUTATIONS, ontology: false };
-  await mount(mode);
-  vi.stubGlobal("sessionStorage", { getItem: () => null, setItem: () => { throw new Error("full"); } });
-  await act(async () => nodes()[0]!.data.onRename!("Unsaved computation"));
-  await act(async () => vi.advanceTimersByTime(801));
-  const older = JSON.parse(pendingSaves()[0]!.text);
-  await act(async () => nodes()[0]!.data.onRename!("Latest computation"));
-  const download = vi.spyOn(recovery, "downloadRecovery").mockImplementation(() => {});
-  await act(async () => [...container.querySelectorAll("button")].find((b) => b.textContent === "Download recovery copy")!.click());
-  const entries = download.mock.calls[0]![0];
-  // The exported file also passes restore validation.
-  const restored = recovery.readRecovery(recovery.recoveryFile(entries));
-  const state = JSON.parse(restored[0]!.text);
-  expect(state.options).toHaveLength(older.options.length);
-  for (const option of state.options) for (const view of ["terms", "dft", "fem"]) {
-    if (option.id === state.current.option && view === state.current.view) expect(option.views[view]).toContain("Latest computation");
-    else expect(option.views[view]).toBe(older.options.find((o: { id: string }) => o.id === option.id).views[view]);
-  }
-});
-
 
 test("failed custom-pattern imports and removals survive remounting", async () => {
   await mount({ ...plain, patterns: true });
