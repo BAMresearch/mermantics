@@ -169,3 +169,16 @@ def test_edge_endpoint_and_label_boundaries(case):
     assert d.nodes[src].css == set(case["srcCss"])
     assert d.nodes[dst].css == set(case["dstCss"])
     assert d.findings == []
+
+
+def test_examples_metadata_does_not_change_python_parsing():
+    text = 'flowchart TB\nPerson["Person"]\nAgeValue["Age"]\nPerson -. "age" .-> AgeValue\n'
+    data = {"version": 1, "classes": [{"box": "Person"}], "properties": [
+        {"id": "Age", "source": "Person", "target": "AgeValue", "kind": "datatype", "valueType": "xsd:integer"}
+    ], "datasets": []}
+    original = parse(text)
+    with_examples = parse(text + "%% mermantics-examples " + json.dumps(data) + "\n")
+    assert with_examples.nodes == original.nodes
+    assert with_examples.edges == original.edges
+    assert with_examples.findings == original.findings
+    assert "AgeValue" in with_examples.nodes

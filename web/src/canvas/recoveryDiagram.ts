@@ -1,3 +1,4 @@
+import { isExamples } from "./examples.js";
 import { stripFrontmatter } from "../core/mermaid.js";
 import { fromMermaid, isUseCase } from "./model.js";
 import { isShapeKind } from "./palette.js";
@@ -43,6 +44,7 @@ export function validateRecoveryDiagram(text: string): void {
     catch { throw new Error(`Invalid JSON in ${key} metadata`); }
     let valid = false;
     switch (key) {
+      case "mermantics-examples": valid = isExamples(value); break;
       case "mermantics-layout":
         valid = isRecord(value) && Object.values(value).every(isPosition);
         break;

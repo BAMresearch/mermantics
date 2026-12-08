@@ -15,6 +15,7 @@ import { emptyUseCase, toMermaid, type Arrow, type Box, type UseCase } from "./m
 import type { PatternUse } from "./patterns.js";
 
 export interface Snapshot {
+  examplesLine?: string;
   boxes: Box[];
   arrows: Arrow[];
   uses: PatternUse[];
@@ -39,12 +40,13 @@ function pick<T extends { data?: Record<string, unknown> }>(x: T, fields: readon
 }
 
 /** The document on the canvas, without what is not history, and the key it is compared by. */
-export function snapshotOf(boxes: Box[], arrows: Arrow[], uses: PatternUse[], useCase: UseCase | null): Entry {
+export function snapshotOf(boxes: Box[], arrows: Arrow[], uses: PatternUse[], useCase: UseCase | null, examplesLine?: string): Entry {
   const plainBoxes = boxes.map((b) => pick(b, BOX_FIELDS));
   const plainArrows = arrows.map((a) => pick(a, ARROW_FIELDS));
   // As saved (App.textNow): a step is a change to the file, and only that.
-  const key = toMermaid(boxes, arrows, useCase ?? emptyUseCase(), uses);
+  const key = toMermaid(boxes, arrows, useCase ?? emptyUseCase(), uses, "TB", examplesLine);
   const snapshot: Snapshot = {
+    examplesLine,
     // The size is kept only so a restored box is drawn at once; it is measured again anyway.
     boxes: plainBoxes.map((b, i) => ({ ...b, measured: boxes[i]!.measured, data: { ...b.data, problems: [] } })),
     arrows: plainArrows.map((a) => ({ ...a, data: { ...a.data!, problems: [] } })),

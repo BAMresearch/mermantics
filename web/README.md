@@ -220,3 +220,37 @@ updaters, so IDs chosen later in the same React batch never repeat them. Clicked
 at commit time so they do not overlap. Document replacement discards pending insertions; failures
 leave the graph and metadata intact. The lifecycle tests control completion order and verify the
 saved Mermaid round trip.
+
+### Pattern Design Lab: declarations and examples (Phase 1)
+
+The lab's **Examples** tab declares boxes as classes and relation arrows as object
+or datatype properties. Nothing is formalized from a name, label or shape. Add
+named datasets, then individuals with explicitly selected classes and assertions.
+Individuals never become canvas nodes. Each dataset has its own individuals and
+assertions; property IDs belong to the document.
+
+Datatype properties use a box-to-box relation with a value type (`xsd:string`,
+`xsd:integer`, `xsd:decimal` or `xsd:boolean`). The target is a visual value
+placeholder. Declaring that box as a class produces a conflict diagnostic.
+**The value box remains a normal Mermaid node: Explore PMDco and the Python
+checker read it as a class.** Literal text is preserved exactly, including `007`;
+invalid values remain editable and produce diagnostics.
+
+Declarations and datasets are stored in one optional
+`%% mermantics-examples <json>` comment (schema version 1). The raw line is part
+of the diagram's undo/redo, autosave, export and recovery. Other sections preserve
+it without showing the tab. Saving or inserting a pattern carries no declarations
+or datasets. This phase does not execute competency questions, compare datasets,
+run scenarios, export OWL/SHACL or perform reasoning.
+
+Classes reference stable box IDs and display current box names. Properties bind
+to source and target IDs, with a label used only to distinguish parallel relation
+arrows. Renaming a sole relation does not break its binding. Missing or ambiguous
+references remain visible; choose replacements or explicitly remove entries in
+the tab. Removing a declaration or individual leaves its assertions for repair.
+
+Normal opening preserves malformed examples metadata verbatim and shows a warning;
+the tab offers a download of the original line or explicit removal. Recovery
+validates the entire file strictly and rejects malformed metadata before writing
+stored work. Dangling references and object-kind mismatches remain valid stored
+data and are reported separately from schema errors.
