@@ -56,9 +56,7 @@ export const MSE_EXTRA_SHAPES: Shape[] = [
 const NOTE = MSE_EXTRA_SHAPES.find((s) => s.kind === "note")!;
 
 /**
- * PMD Hackathon - Computations: the parts of a computation, each with a PMDco 3.1.2 class to
- * start from. New terms that a design option proposes are boxes aligned to their nearest
- * existing parent (see TERM_STATUSES).
+ * The parts of a computation, each with a PMDco 3.1.2 class to start from.
  */
 export const COMP_SHAPES: Shape[] = [
   { kind: "process", title: "Computation", hint: "A calculation, a simulation, a step of a workflow",
@@ -105,6 +103,15 @@ export const PROCESS_SHAPES: Shape[] = [
   // No ontology here, so the user names the kind of thing (BoxData.kindName).
   { kind: "other", title: "Something else", hint: "Any other kind of thing: name the kind yourself",
     classId: "", classLabel: "" },
+];
+
+/** Neutral starting points for reusable patterns; no preassigned ontology classes. */
+export const LAB_SHAPES: Shape[] = [
+  { kind: "other", title: "Concept", hint: "A kind of thing in your domain", classId: "", classLabel: "" },
+  { kind: "process", title: "Activity", hint: "Something that happens", classId: "", classLabel: "" },
+  { kind: "agent", title: "Agent", hint: "Who or what takes part", classId: "", classLabel: "" },
+  { kind: "thing", title: "Object", hint: "Something involved in an activity", classId: "", classLabel: "" },
+  { kind: "information", title: "Information", hint: "A description, record or result", classId: "", classLabel: "" },
 ];
 
 export const PROCESS_EXTRA_SHAPES: Shape[] = [{ ...NOTE, hint: "A comment" }];

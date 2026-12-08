@@ -84,7 +84,7 @@ import * as recovery from "../src/canvas/recovery.js";
 import { BUILT_IN, MINE_KEY, loadMine, readUses } from "../src/canvas/patterns.js";
 import { Start } from "../src/canvas/Start.js";
 import { App } from "../src/canvas/App.js";
-import { MODES, type Mode } from "../src/canvas/mode.js";
+import { LEGACY_COMPUTATIONS, MODES, type Mode } from "../src/canvas/mode.js";
 import { readState } from "../src/canvas/options.js";
 import { fromMermaid, toMermaid } from "../src/canvas/model.js";
 
@@ -1167,7 +1167,7 @@ test.each([false, true])("recovery download flushes a pending edit even if stora
 });
 
 test("computations recovery flushes the canvas and retains other option views", async () => {
-  const mode = { ...MODES.comp, ontology: false };
+  const mode = { ...LEGACY_COMPUTATIONS, ontology: false };
   await mount(mode);
   vi.stubGlobal("sessionStorage", { getItem: () => null, setItem: () => { throw new Error("full"); } });
   await act(async () => nodes()[0]!.data.onRename!("Unsaved computation"));
@@ -1660,4 +1660,20 @@ test("an explicit shape cancels manual classification and prevents recovery from
   await act(async () => publishOntology({ status: "ready", revision: 2 }));
   expect(nodes()[0]!.data.kind).toBe("other");
   expect(mocks.supers).toHaveBeenCalledTimes(1);
+});
+
+test("pattern lab opens a domain-neutral pattern and recovers its latest edits", async () => {
+  const mode = { ...MODES.comp, ontology: false };
+  await mount(mode);
+  expect(nodes()).toHaveLength(3);
+  expect(nodes().every((n) => !n.data.classId)).toBe(true);
+  expect(container.textContent).not.toContain("Compare options");
+  expect(container.textContent).toContain("Open a pattern file");
+  await act(async () => nodes()[0]!.data.onRename!("My pattern concept"));
+  await act(async () => vi.advanceTimersByTime(801));
+  const text = storage.get(mode.storageKey)!;
+  expect(text).toContain("My pattern concept");
+  expect(recovery.readRecovery(recovery.recoveryFile([
+    { area: "session", key: mode.storageKey, text },
+  ]))[0]!.text).toBe(text);
 });

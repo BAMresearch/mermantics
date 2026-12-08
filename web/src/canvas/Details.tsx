@@ -76,7 +76,7 @@ export function BoxDetails({ box, shapes, ontology, datastore = false, boxes = [
   parts?: { pattern: string; part: string }[]; // the pattern parts this box plays
 }) {
   const d = box.data;
-  const { term, error, retry } = useTerm(d.classId);
+  const { term, error, retry } = useTerm(ontology ? d.classId : "");
   const [changing, setChanging] = useState(false);
   useEffect(() => setChanging(false), [box.id]);
   const shape = shapes.find((s) => s.kind === d.kind) ?? shapeOf(d.kind);
@@ -224,7 +224,7 @@ export function ArrowDetails({ arrow, srcName, dstName, dstKind, ontology, datas
   onDelete: () => void;
 }) {
   const d = arrow.data!;
-  const { term, error, retry } = useTerm(d.curie);
+  const { term, error, retry } = useTerm(ontology ? d.curie : "");
   return (
     <div className="panel">
       <div className="panel-kind"><span className="dot" />Arrow</div>

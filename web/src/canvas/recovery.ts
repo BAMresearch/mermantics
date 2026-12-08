@@ -1,4 +1,4 @@
-import { MODES } from "./mode.js";
+import { STORAGE_MODES } from "./mode.js";
 import { isOptionsState, VIEWS } from "./options.js";
 import { validateRecoveryDiagram } from "./recoveryDiagram.js";
 import { isRecord } from "./validation.js";
@@ -7,7 +7,7 @@ import { type PendingSave, writeStored } from "./persistence.js";
 
 export function recoveryLabel(entry: PendingSave): string {
   return entry.area === "local" ? "Custom patterns"
-    : Object.values(MODES).find((m) => m.storageKey === entry.key)?.title ?? "Diagram";
+    : STORAGE_MODES.find((m) => m.storageKey === entry.key)?.title ?? "Diagram";
 }
 
 export function recoveryFile(entries: readonly PendingSave[]): string {
@@ -64,7 +64,7 @@ export function readRecovery(text: string): PendingSave[] {
           });
         });
       } else if (entry.area === "session") {
-        const mode = Object.values(MODES).find((m) => m.storageKey === entry.key);
+        const mode = STORAGE_MODES.find((m) => m.storageKey === entry.key);
         if (!mode) throw new Error("Unknown diagram destination.");
         inContext(mode.title, () => {
           if (mode.options) {

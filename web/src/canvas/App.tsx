@@ -900,10 +900,10 @@ export function App({ mode, onHome }: { mode: Mode; onHome: () => void }) {
       className: focus ? (lit.has(b.id) ? "lit" : "dimmed") : undefined,
       data: { ...b.data, tags: tags.get(b.id) ?? [], plain: !mode.ontology,
               onRename: (name: string) => patchBox(b.id, { name }),
-              caption: mode.options ? mode.shapes.find((s) => s.kind === b.data.kind)?.title : undefined,
+              caption: mode.options || mode.patternLab ? mode.shapes.find((s) => s.kind === b.data.kind)?.title : undefined,
               status: mode.options ? statusOf(b.data.css) || undefined : undefined },
     }));
-  }, [boxes, exporting, useCase.questions, focused, mode.ontology, mode.options, mode.shapes, patchBox]);
+  }, [boxes, exporting, useCase.questions, focused, mode.ontology, mode.options, mode.patternLab, mode.shapes, patchBox]);
 
   // The openBIS view: the same boxes, placed by their Space, Project and Collection.
   const viewNodes = useMemo(() => {
@@ -1173,7 +1173,7 @@ export function App({ mode, onHome }: { mode: Mode; onHome: () => void }) {
                       onDragStart={(e) => { e.dataTransfer.setData("application/mermantics-pattern", p.id); e.dataTransfer.effectAllowed = "copy"; }}
                       onClick={() => void insertPattern(p)}>
                 <span className="pattern-icon" aria-hidden="true"><i /><i /><i /></span>
-                <span className="shape-text"><b>{p.title}</b><small>{p.builtIn ? (p.id.startsWith("pmdco-") ? "from PMDco" : "for this workshop") : "my pattern"}{p.version ? ` · ${p.version}` : ""}</small></span>
+                <span className="shape-text"><b>{p.title}</b><small>{p.builtIn ? (p.id === "participation" ? "any domain" : p.id.startsWith("pmdco-") ? "from PMDco" : "for this workshop") : "my pattern"}{p.version ? ` · ${p.version}` : ""}</small></span>
                 <Grip />
               </button>
               {p.unavailable && <p className="palette-hint" role="status">Needs repair: {p.unavailable} Your original source is preserved; download it to repair and import again.</p>}
@@ -1372,6 +1372,8 @@ export function App({ mode, onHome }: { mode: Mode; onHome: () => void }) {
                   {ontology.timedOut && nextTimeout && <button type="button" onClick={retryWithMoreTime}>Retry with {nextTimeout / 60_000} minutes</button>}
                 </div>}
               </>}
+              {mode.patternLab && <p className="muted">Sketch concepts and relationships, link them to questions in Use case,
+                then select boxes to save a reusable pattern. This lab has no fixed ontology; sketches are not ontology-validated.</p>}
               {mode.datastore && <WhereThingsGo boxes={boxes} onSelect={(id) => select({ box: id })} />}
               {mode.options && opts && currentOption && (
                 <TermsTree option={currentOption}

@@ -26,12 +26,12 @@ test("the built-in patterns read cleanly and say what they are for", () => {
                                               "pmdco-simulation-inputs-outputs", "pmdco-value-with-unit",
                                               "pmdco-chemical-composition",
                                               "pmdco-object-and-material", "pmdco-device-identifier",
-                                              "computation-task-model-solver", "workflow-step-assignments"]);
+                                              "computation-task-model-solver", "workflow-step-assignments", "participation"]);
   for (const p of BUILT_IN) {
     expect(mermaid.parse(p.text).findings, p.id).toEqual([]);
-    expect(p.title && p.description && p.version && p.source.includes("PMDco"), p.id).toBeTruthy();
+    expect(p.title && p.description && p.version && p.source, p.id).toBeTruthy();
     expect(p.questions.length, p.id).toBeGreaterThan(0);
-    expect(fromMermaid(p.text).boxes.every((b) => b.data.classId), p.id).toBe(true);
+    expect(fromMermaid(p.text).boxes.every((b) => !!b.data.classId), p.id).toBe(p.id !== "participation");
   }
 });
 

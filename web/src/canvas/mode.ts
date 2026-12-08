@@ -1,5 +1,5 @@
 /**
- * The three sections of the canvas.
+ * The sections of the canvas.
  *
  * - Process modelling: draw any process with plain boxes and arrows. No ontology is loaded
  *   and nothing is checked.
@@ -8,9 +8,7 @@
  * - BAM Data Store: plan how research data goes into the BAM Data Store (openBIS), with its
  *   object types, parent-child links and datasets, following the Data Store guide. No ontology.
  *
- * - PMD Hackathon - Computations: like materials science and engineering (PMDco, checked as
- *   you draw), but the diagrams are design options for computations: each option has the
- *   terms it proposes and two example computations, and options can be compared side by side.
+ * - Pattern Design Lab: sketch reusable concepts and relationships for any domain.
  *
  * Each section keeps its own diagram in the browser tab and its own relations in the browser
  * (see saved.ts). All write the
@@ -22,8 +20,9 @@ import datastore from "../../examples/datastore-example.mmd?raw";
 import brokenC from "../../examples/broken-wrong-relation.mmd?raw";
 import processExample from "../../examples/process-example.mmd?raw";
 import simulation from "../../examples/simulation-example.mmd?raw";
-import { COMP_PATTERNS, MSE_PATTERNS } from "./patterns.js";
-import { COMP_SHAPES, DATASTORE_EXTRA_SHAPES, DATASTORE_SHAPES, MSE_EXTRA_SHAPES, MSE_SHAPES, PROCESS_EXTRA_SHAPES, PROCESS_SHAPES,
+import participation from "../../patterns/participation.mmd?raw";
+import { MSE_PATTERNS } from "./patterns.js";
+import { LAB_SHAPES, DATASTORE_EXTRA_SHAPES, DATASTORE_SHAPES, MSE_EXTRA_SHAPES, MSE_SHAPES, PROCESS_EXTRA_SHAPES, PROCESS_SHAPES,
          type Shape } from "./palette.js";
 
 export type ModeId = "process" | "mse" | "datastore" | "comp";
@@ -42,6 +41,7 @@ export interface Mode {
   datastore: boolean; // BAM Data Store: openBIS object types, parent-child arrows, no relation menu
   patterns: boolean; // the built-in PMDco patterns and saving your own
   patternIds?: string[]; // only these built-in patterns (all if not set)
+  patternLab?: boolean; // domain-neutral pattern sketching without a fixed ontology
   options?: boolean; // design options: several diagrams per option, a compare view
   shapes: Shape[];
   extraShapes: Shape[];
@@ -98,20 +98,31 @@ export const MODES: Record<ModeId, Mode> = {
   },
   comp: {
     id: "comp",
-    title: "Semantic Pattern Design",
-    description: "Compare design options for computational terms in PMDco.",
-    ontology: true,
+    title: "Pattern Design Lab",
+    description: "Design reusable ontology patterns for any domain: concepts, relationships and the questions they answer.",
+    ontology: false,
     datastore: false,
+    patternLab: true,
     patterns: true,
-    patternIds: COMP_PATTERNS,
-    options: true,
-    shapes: COMP_SHAPES,
-    extraShapes: MSE_EXTRA_SHAPES,
-    examples: [],
-    storageKey: "mermantics-comp-options",
-    relationsKey: "mermantics-comp-relations",
+    patternIds: ["participation"],
+    shapes: LAB_SHAPES,
+    extraShapes: PROCESS_EXTRA_SHAPES,
+    examples: [
+      { name: "participation.mmd", title: "Participation: activity, agent and object", text: participation },
+      { name: "pattern.mmd", title: "Blank pattern", text: "flowchart LR\n" },
+    ],
+    storageKey: "mermantics-pattern-lab-canvas",
+    relationsKey: "mermantics-pattern-lab-relations",
   },
 };
+
+/** Retained for recovery of workshop files saved before the simplified canvas. */
+export const LEGACY_COMPUTATIONS: Mode = {
+  ...MODES.comp, title: "Semantic Pattern Design (legacy)",
+  options: true, storageKey: "mermantics-comp-options",
+};
+export const STORAGE_MODES = [...Object.values(MODES), LEGACY_COMPUTATIONS,
+  { ...MODES.comp, title: "Computations (legacy)", storageKey: "mermantics-comp-canvas" }];
 
 // Earlier versions remembered the last section here and skipped the start page; it is cleared.
 const OLD_CHOSEN_KEY = "mermantics-mode";
@@ -127,13 +138,13 @@ function isModeId(v: unknown): v is ModeId {
 export function initialMode(): ModeId | null {
   try { localStorage.removeItem(OLD_CHOSEN_KEY); } catch { /* storage can be off */ }
   const fromUrl = new URLSearchParams(location.search).get("mode");
-  return isModeId(fromUrl) ? fromUrl : null;
+  return fromUrl === "pattern-lab" ? "comp" : isModeId(fromUrl) ? fromUrl : null;
 }
 
 /** Show the section in the URL, so reloading or sharing the link opens the same section. */
 export function rememberMode(id: ModeId | null) {
   const url = new URL(location.href);
-  if (id) url.searchParams.set("mode", id);
+  if (id) url.searchParams.set("mode", id === "comp" ? "pattern-lab" : id);
   else url.searchParams.delete("mode");
   history.replaceState(null, "", url);
 }

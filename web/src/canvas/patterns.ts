@@ -14,6 +14,7 @@ import { readStored, writeStored } from "./persistence.js";
 
 import { fromMermaid, makeId, toMermaid, type Arrow, type Box, type Problem } from "./model.js";
 
+import participation from "../../patterns/participation.mmd?raw";
 import inputsOutputs from "../../patterns/process-inputs-outputs.mmd?raw";
 import processChain from "../../patterns/process-chain.mmd?raw";
 import measurement from "../../patterns/measurement.mmd?raw";
@@ -111,7 +112,7 @@ export function parsePattern(text: string, builtIn = false): Pattern | null {
 }
 
 export const BUILT_IN: Pattern[] = [inputsOutputs, processChain, measurement, role, propertyValue, simulationIO, valueUnit,
-                                    composition, objectMaterial, deviceIdentifier, taskModelSolver, workflowStep]
+                                    composition, objectMaterial, deviceIdentifier, taskModelSolver, workflowStep, participation]
   .map((t) => parsePattern(t, true)).filter((p): p is Pattern => p !== null);
 
 // ---- my patterns, kept in this browser ----------------------------------------------------
