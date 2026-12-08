@@ -86,6 +86,27 @@ test("parallel arrows require an explicit, unique label and never auto-rebind", 
   expect(resolveProperty({ ...p, label: "old label" }, diagram.boxes, arrows).error).toContain("Missing");
   expect(resolveProperty({ ...p, label: "member of" }, diagram.boxes, [a, { ...a, id: "duplicate" }]).error).toContain("Ambiguous");
 });
+test("deleting a labelled arrow reports a missing reference until the remaining arrow is re-picked", () => {
+  const { boxes, arrows } = fromMermaid('flowchart TB\nA["A"]\nB["B"]\nA -. "x" .-> B\nA -. "y" .-> B');
+  const x = arrows[0]!; const y = arrows[1]!;
+  const property = { id: "P", kind: "object" as const, ...binding(x, arrows) };
+  const data = { ...emptyExamples(), properties: [property] };
+  expect(property.label).toBe("x");
+  expect(resolveProperty(property, boxes, arrows).arrow).toBe(x);
+
+  const remaining = [y];
+  const error = "Missing relation arrow or matching label";
+  expect(resolveProperty(property, boxes, remaining)).toEqual({ error });
+  expect(examplesDiagnostics(data, boxes, remaining)).toEqual([{ location: "P", message: error }]);
+  expect(property.label).toBe("x");
+
+  // The panel explicitly removes the old label before applying the new binding.
+  const { label: _label, ...rest } = property;
+  const repaired = { ...rest, ...binding(y, remaining) };
+  expect(repaired).not.toHaveProperty("label");
+  expect(resolveProperty(repaired, boxes, remaining).arrow).toBe(y);
+  expect(examplesDiagnostics({ ...data, properties: [repaired] }, boxes, remaining)).toEqual([]);
+});
 test("conflicts, invalid lexical values and mismatched object kinds remain stored data", () => {
   const d = sample(); d.classes.push({ box: "AgeValue" });
   d.datasets[0]!.assertions[1]!.object = { kind: "literal", value: "not an integer" };

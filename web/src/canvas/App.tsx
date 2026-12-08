@@ -1303,14 +1303,14 @@ export function App({ mode, onHome }: { mode: Mode; onHome: () => void }) {
                     onClick={() => toggleDetails(true)}>Collapse ›</button>
           </div>}
           <div className="tabs" role="tablist">
-            {mode.patternLab && <button type="button" role="tab" aria-selected={tab === "examples"} className={tab === "examples" ? "on" : ""}
-              onClick={() => setTab("examples")}>Examples</button>}
             <button type="button" role="tab" aria-selected={tab === "model"} className={tab === "model" ? "on" : ""}
                     onClick={() => setTab("model")}>Model</button>
             <button type="button" role="tab" aria-selected={tab === "usecase"} className={tab === "usecase" ? "on" : ""}
                     onClick={() => setTab("usecase")}>
               Use case{useCase.questions.length ? ` · ${useCase.questions.length} Q` : ""}
             </button>
+            {mode.patternLab && <button type="button" role="tab" aria-selected={tab === "examples"} className={tab === "examples" ? "on" : ""}
+              onClick={() => setTab("examples")}>Examples</button>}
             {mode.options && (
               <button type="button" role="tab" aria-selected={tab === "option"} className={tab === "option" ? "on" : ""}
                       onClick={() => setTab("option")}>Option</button>

@@ -24,7 +24,11 @@ export function ExamplesPanel({ line, boxes, arrows, onChange }: {
   const { data, error } = readExamples(line);
   const [editError, setEditError] = useState("");
   function change(next: Examples) {
-    try { const saved = writeExamples(next); setEditError(""); onChange(saved); }
+    try {
+      const saved = writeExamples(next);
+      setEditError("");
+      onChange(next.classes.length || next.properties.length || next.datasets.length ? saved : undefined);
+    }
     catch { setEditError("This declaration duplicates an existing declaration. Choose a different box or relation."); }
   }
   const boxChoices = boxes.map(b => ({ id: b.id, name: b.data.name || b.id }));

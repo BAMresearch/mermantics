@@ -73,7 +73,7 @@ export function resolveProperty(p: Property, boxes: Box[], arrows: Arrow[]): { a
   if (![p.source, p.target].every(id => boxes.some(b => b.id === id))) return { error: "Missing source or target box" };
   const peers = arrows.filter(a => a.data?.kind === "relation" && a.source === p.source && a.target === p.target);
   if (peers.length > 1 && p.label === undefined) return { error: "Ambiguous relation arrow; choose a unique label" };
-  const matches = peers.length > 1 ? peers.filter(a => p.label !== undefined && a.data?.words === p.label) : peers;
+  const matches = p.label !== undefined ? peers.filter(a => a.data?.words === p.label) : peers;
   if (!matches.length) return { error: "Missing relation arrow or matching label" };
   if (matches.length !== 1) return { error: "Ambiguous relation arrow; choose a unique label" };
   return { arrow: matches[0] };
