@@ -79,6 +79,7 @@ export function resolveProperty(p: Property, boxes: Box[], arrows: Arrow[]): { a
   return { arrow: matches[0] };
 }
 export function validLiteral(value: string, type: ValueType): boolean {
+  if (!value.isWellFormed()) return false;
   switch (type) {
     case "xsd:string": return true;
     case "xsd:integer": return /^[+-]?\d+$/.test(value);
@@ -87,29 +88,35 @@ export function validLiteral(value: string, type: ValueType): boolean {
   }
 }
 export interface Diagnostic { location: string; message: string }
+export function propertyProblems(p: Property, data: Examples, boxes: Box[], arrows: Arrow[]): string[] {
+  const out: string[] = [];
+  const { error } = resolveProperty(p, boxes, arrows);
+  if (error) out.push(error);
+  if (p.kind === "datatype" && data.classes.some(c => c.box === p.target)) out.push("Value placeholder is also declared as a class");
+  return out;
+}
+export function individualProblems(i: Individual, data: Examples, boxes: Box[]): string[] {
+  return i.classes.filter(c => !data.classes.some(v => v.box === c) || !boxes.some(b => b.id === c))
+    .map(c => `Missing declared class: ${c}`);
+}
+export function assertionProblems(a: Assertion, d: Dataset, data: Examples): string[] {
+  const out: string[] = [];
+  if (!d.individuals.some(i => i.id === a.subject)) out.push(`Missing subject: ${a.subject}`);
+  if (a.object.kind === "individual" && !d.individuals.some(i => i.id === (a.object as { id: string }).id)) out.push(`Missing object: ${a.object.id}`);
+  const p = data.properties.find(p => p.id === a.property);
+  if (!p) out.push(`Missing property: ${a.property}`);
+  else if ((p.kind === "object") !== (a.object.kind === "individual")) out.push("Object kind does not match property");
+  else if (p.kind === "datatype" && a.object.kind === "literal" && !validLiteral(a.object.value, p.valueType)) out.push(`Invalid ${p.valueType} literal: ${a.object.value}`);
+  return out;
+}
 export function examplesDiagnostics(data: Examples, boxes: Box[], arrows: Arrow[]): Diagnostic[] {
   const out: Diagnostic[] = [];
-  const add = (location: string, message: string) => out.push({ location, message });
-  const classes = new Set(data.classes.map(c => c.box));
-  for (const c of data.classes) if (!boxes.some(b => b.id === c.box)) add(c.box, "Missing class box");
-  for (const p of data.properties) {
-    const { error } = resolveProperty(p, boxes, arrows);
-    if (error) add(p.id, error);
-    if (p.kind === "datatype" && classes.has(p.target)) add(p.id, "Value placeholder is also declared as a class");
-  }
+  const add = (location: string, messages: string[]) => out.push(...messages.map(message => ({ location, message })));
+  for (const c of data.classes) if (!boxes.some(b => b.id === c.box)) add(c.box, ["Missing class box"]);
+  for (const p of data.properties) add(p.id, propertyProblems(p, data, boxes, arrows));
   for (const d of data.datasets) {
-    for (const i of d.individuals) for (const c of i.classes) {
-      if (!classes.has(c) || !boxes.some(b => b.id === c)) add(`${d.name} / ${i.name}`, `Missing declared class: ${c}`);
-    }
-    for (const a of d.assertions) {
-      const at = `${d.name} / ${a.id}`;
-      if (!d.individuals.some(i => i.id === a.subject)) add(at, `Missing subject: ${a.subject}`);
-      if (a.object.kind === "individual" && !d.individuals.some(i => i.id === (a.object as { id: string }).id)) add(at, `Missing object: ${a.object.id}`);
-      const p = data.properties.find(p => p.id === a.property);
-      if (!p) add(at, `Missing property: ${a.property}`);
-      else if ((p.kind === "object") !== (a.object.kind === "individual")) add(at, "Object kind does not match property");
-      else if (p.kind === "datatype" && a.object.kind === "literal" && !validLiteral(a.object.value, p.valueType)) add(at, `Invalid ${p.valueType} literal: ${a.object.value}`);
-    }
+    for (const i of d.individuals) add(`${d.name} / ${i.name}`, individualProblems(i, data, boxes));
+    for (const a of d.assertions) add(`${d.name} / ${a.id}`, assertionProblems(a, d, data));
   }
   return out;
 }

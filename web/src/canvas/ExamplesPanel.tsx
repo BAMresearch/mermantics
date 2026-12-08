@@ -1,3 +1,5 @@
+import { RdfPreview } from "./RdfPreview.js";
+import { RDF_PREFIXES } from "./examplesRdf.js";
 import { useState, type FormEvent } from "react";
 import { makeId, type Arrow, type Box } from "./model.js";
 import { binding, examplesDiagnostics, readExamples, resolveProperty, VALUE_TYPES, writeExamples,
@@ -95,6 +97,11 @@ export function ExamplesPanel({ line, boxes, arrows, onChange }: {
       <button>Declare property</button>
     </form>
     <h3>Example datasets</h3>
+    <p>RDF uses IDs, never display names. Each ID is percent-encoded as one path segment.</p>
+    <dl>{(["", "p", "i"] as const).map(prefix => <div key={prefix}>
+      <dt><code>{prefix}:</code> ({prefix === "" ? "classes from box IDs" : prefix === "p" ? "properties from property IDs" : "individuals from individual IDs"})</dt>
+      <dd><code>{RDF_PREFIXES[prefix]}</code></dd>
+    </div>)}</dl>
     <form onSubmit={e => { const f = form(e); const name = text(f, "name"); change({ ...data, datasets: [...data.datasets, { id: nextId(name, data.datasets), name, individuals: [], assertions: [] }] }); }}>
       <label>New dataset name<input name="name" required /></label><button>Add dataset</button>
     </form>
@@ -146,6 +153,7 @@ export function ExamplesPanel({ line, boxes, arrows, onChange }: {
           <Pick label="Object individual (object property)" name="object" choices={d.individuals} />
           <label>Literal text (datatype property)<input name="value" /></label><button>Add assertion</button>
         </form>
+        <RdfPreview data={data} dataset={d} boxes={boxes} arrows={arrows} />
       </fieldset>;
     })}
   </section>;
