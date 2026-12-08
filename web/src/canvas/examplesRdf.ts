@@ -90,5 +90,9 @@ export function datasetRdf(data: Examples, dataset: Dataset, boxes: Box[], arrow
 export async function datasetTurtle(quads: Quad[]): Promise<string> {
   const writer = new Writer({ prefixes: RDF_PREFIXES });
   writer.addQuads(quads);
-  return new Promise((resolve, reject) => writer.end((error, text) => error ? reject(error) : resolve(text)));
+  return new Promise((resolve, reject) => writer.end((error, text) => {
+    if (error) reject(error);
+    else if (text === undefined) reject(new Error("Turtle writer returned no output"));
+    else resolve(text);
+  }));
 }
