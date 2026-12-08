@@ -47,7 +47,7 @@ same kind of Mermaid file.
 | Model anything | Draw any process: its steps, what goes in and comes out, and who or what carries it out. |
 | Explore PMDco | Sketch a data model grounded in [PMDco](https://github.com/materialdigital/core-ontology). |
 | BAM Data Store | Plan how your research data goes into the [BAM Data Store](https://datastore.bam.de) (openBIS). |
-| Semantic Pattern Design | Compare design options for computational terms in PMDco. |
+| Pattern Design Lab | Design reusable ontology patterns for any domain. |
 
 ![The BAM Data Store section: experimental steps, samples, chemicals, instruments and datasets](assets/screenshots/datastore.png)
 

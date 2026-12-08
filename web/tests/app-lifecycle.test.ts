@@ -1166,28 +1166,6 @@ test.each([false, true])("recovery download flushes a pending edit even if stora
   expect(pendingSaves()).toHaveLength(recovers ? 0 : 1);
 });
 
-test("computations recovery flushes the canvas and retains other option views", async () => {
-  const mode = { ...MODES.comp, ontology: false };
-  await mount(mode);
-  vi.stubGlobal("sessionStorage", { getItem: () => null, setItem: () => { throw new Error("full"); } });
-  await act(async () => nodes()[0]!.data.onRename!("Unsaved computation"));
-  await act(async () => vi.advanceTimersByTime(801));
-  const older = JSON.parse(pendingSaves()[0]!.text);
-  await act(async () => nodes()[0]!.data.onRename!("Latest computation"));
-  const download = vi.spyOn(recovery, "downloadRecovery").mockImplementation(() => {});
-  await act(async () => [...container.querySelectorAll("button")].find((b) => b.textContent === "Download recovery copy")!.click());
-  const entries = download.mock.calls[0]![0];
-  // The exported file also passes restore validation.
-  const restored = recovery.readRecovery(recovery.recoveryFile(entries));
-  const state = JSON.parse(restored[0]!.text);
-  expect(state.options).toHaveLength(older.options.length);
-  for (const option of state.options) for (const view of ["terms", "dft", "fem"]) {
-    if (option.id === state.current.option && view === state.current.view) expect(option.views[view]).toContain("Latest computation");
-    else expect(option.views[view]).toBe(older.options.find((o: { id: string }) => o.id === option.id).views[view]);
-  }
-});
-
-
 test("failed custom-pattern imports and removals survive remounting", async () => {
   await mount({ ...plain, patterns: true });
   vi.stubGlobal("localStorage", { getItem: () => null, setItem: () => { throw new Error("blocked"); } });
@@ -1660,4 +1638,20 @@ test("an explicit shape cancels manual classification and prevents recovery from
   await act(async () => publishOntology({ status: "ready", revision: 2 }));
   expect(nodes()[0]!.data.kind).toBe("other");
   expect(mocks.supers).toHaveBeenCalledTimes(1);
+});
+
+test("pattern lab opens a domain-neutral pattern and recovers its latest edits", async () => {
+  const mode = { ...MODES.comp, ontology: false };
+  await mount(mode);
+  expect(nodes()).toHaveLength(3);
+  expect(nodes().every((n) => !n.data.classId)).toBe(true);
+  expect(container.textContent).not.toContain("Compare options");
+  expect(container.textContent).toContain("Open a pattern file");
+  await act(async () => nodes()[0]!.data.onRename!("My pattern concept"));
+  await act(async () => vi.advanceTimersByTime(801));
+  const text = storage.get(mode.storageKey)!;
+  expect(text).toContain("My pattern concept");
+  expect(recovery.readRecovery(recovery.recoveryFile([
+    { area: "session", key: mode.storageKey, text },
+  ]))[0]!.text).toBe(text);
 });

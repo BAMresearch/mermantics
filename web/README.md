@@ -138,7 +138,7 @@ workflow change).
 | `src/canvas/` | The page: a canvas editor (React and React Flow) that writes the diagram as Mermaid and checks it in the worker. |
 | `examples/` | The example diagrams in the page's Examples menu. |
 | `patterns/` | The built-in patterns in the canvas palette. |
-| `options/` | The design options of Semantic Pattern Design: one folder per option, with `terms.mmd`, `dft.mmd` and `fem.mmd`. Written by `scripts/gen-options.py`; change the script, not the files. |
+| `options/` | Legacy Semantic Pattern Design examples: one folder per option, with `terms.mmd`, `dft.mmd` and `fem.mmd`. Written by `scripts/gen-options.py`; change the script, not the files. |
 | `scripts/` | Downloading PMDco, making the golden files, `bam-types.py`, which writes the BAM Data Store object and dataset types (`src/canvas/bamTypes.ts`) from a bam-masterdata checkout, and `gen-options.py`, which writes the design options in `options/` with their labels looked up in PMDco. |
 | `tests/` | vitest tests. |
 
@@ -175,20 +175,20 @@ the Mermaid source and rerun checks in sections that support checking.
 
 The canvas has four sections, set up in `src/canvas/mode.ts`: Model anything (plain
 shapes and relations, no ontology, no checks), Explore PMDco (PMDco,
-checked as you draw), BAM Data Store (openBIS object types, no ontology) and Semantic Pattern Design
-(PMDco, with design options). The start page picks one; `?mode=process`,
-`?mode=mse`, `?mode=datastore` or `?mode=comp` in the URL opens a section directly. Each
+checked as you draw), BAM Data Store (openBIS object types, no ontology) and Pattern Design Lab
+(domain-neutral concepts, relationships and reusable patterns). The start page picks one; `?mode=process`,
+`?mode=mse`, `?mode=datastore` or `?mode=pattern-lab` in the URL opens a section directly. Each
 section keeps its own diagram in the browser tab (`src/canvas/saved.ts`): reloading or going
 back to the page keeps it, a new tab starts from the current examples, and nothing is kept
 until something is changed. Closing a tab that holds work asks first.
 
-Semantic Pattern Design works with design options instead of one diagram: each option in
-`options/` has three diagrams (its terms, a DFT geometry optimization and a static FEM
-analysis), and the section shows them one at a time or side by side (`src/canvas/options.ts`,
-`OptionsPanel.tsx`). Boxes have the style class `proposed`, `changed` or `deprecated` when an option
-adds, changes or removes a term; `termsTree.ts` places them in the PMDco class tree. The
-group's notes and the use case are kept with the options in the browser tab, and "Export → Workshop results"
-writes all of it as one Markdown file.
+Pattern Design Lab starts with a neutral participation example and also offers a blank
+pattern. Name concepts and relationships, document competency questions, select boxes to
+save reusable patterns, and import/export pattern files. No PMDco classes are assigned or
+loaded by the lab, and it does not claim ontology validation. PMDco modelling and checks
+remain available in Explore PMDco.
+
+The lab stores its diagram under `mermantics-pattern-lab-canvas`.
 
 Document replacement and layout are coordinated in `src/canvas/document.ts` and `App.tsx`.
 Every open (including New, Import, Examples and option resets) invalidates work for the

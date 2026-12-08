@@ -1,0 +1,9 @@
+flowchart LR
+    Activity["<b>Activity</b>"]:::local
+    Agent["<b>Agent</b>"]:::local
+    Object["<b>Object</b>"]:::local
+    Activity -. "has participant" .-> Agent
+    Activity -. "involves" .-> Object
+
+%% mermantics-kinds {"Activity":"process","Agent":"agent","Object":"thing"}
+%% mermantics-pattern {"id":"participation","title":"Participation","description":"An activity, who takes part, and what is involved. Adapt these concepts to any domain.","version":"1.0","source":"mermantics","questions":["Who takes part in the activity?","What does the activity involve?"]}

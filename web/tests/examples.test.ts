@@ -37,6 +37,10 @@ describe.skipIf(!PMDCO_ENABLED)("examples on PMDco", () => {
     expect(severe("simulation-example.mmd")).toEqual([]);
   });
 
+  test("the computation starter has no errors or warnings", () => {
+    expect(severe("computation-example.mmd")).toEqual([]);
+  });
+
   test("unknown ID", () => {
     expect(severe("broken-unknown-id.mmd")).toEqual(["error ids: box 'Software' (line 28): IAO_0099999 is not in the ontology"]);
   });

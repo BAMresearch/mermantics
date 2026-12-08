@@ -1,0 +1,13 @@
+flowchart LR
+    Input["<b>Input</b><br>IAO_0000030 information content entity<br><br>Model, structure or input file"]:::local
+    Calculation["<b>Calculation</b><br>PMD_0000583 computing process"]:::local
+    Settings["<b>Settings</b><br>IAO_0000104 plan specification<br><br>Method and parameters"]:::local
+    Software["<b>Software</b><br>IAO_0000010 software<br><br>Name and version"]:::local
+    Computer["<b>Computer</b><br>PMD_0000582 computing device"]:::local
+    Result["<b>Result</b><br>PMD_0025035 calculation datum<br><br>Output values or files"]:::local
+
+    Calculation -. "has specified input<br>OBI_0000293" .-> Input
+    Calculation -. "has specified output<br>OBI_0000299" .-> Result
+    Calculation -. "concretizes<br>RO_0000059" .-> Settings
+    Calculation -. "concretizes<br>RO_0000059" .-> Software
+    Calculation -. "has participant<br>RO_0000057" .-> Computer

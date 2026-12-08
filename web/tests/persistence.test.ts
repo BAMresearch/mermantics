@@ -6,7 +6,6 @@ import { pendingSaves, readStored, retrySaves, subscribeSaves, writeStored } fro
 import { hasWork, saveDiagram, savedDiagram } from "../src/canvas/saved.js";
 import { BUILT_IN, loadMine, MINE_KEY, saveMine } from "../src/canvas/patterns.js";
 import { MODES } from "../src/canvas/mode.js";
-import { freshState } from "../src/canvas/options.js";
 import { downloadRecovery, readRecovery, recoveryFile, recoverySources, restoreRecovery } from "../src/canvas/recovery.js";
 import { SaveNotice } from "../src/canvas/SaveNotice.js";
 import { Start } from "../src/canvas/Start.js";
@@ -91,18 +90,15 @@ test("subscribers receive changes, without repeated notifications for the same f
   stop();
 });
 
-test("recovery round trip preserves all options, notes, diagrams and custom patterns", () => {
+test("recovery round trip preserves lab diagrams and custom patterns", () => {
   failSession = true; failLocal = true;
-  const state = freshState(); state.useCase.title = "Workshop";
-  state.options[0]!.views.terms = diagram;
-  state.options[1]!.why = "Reason for this choice";
-  saveDiagram(MODES.comp.storageKey, JSON.stringify(state));
+  saveDiagram(MODES.comp.storageKey, diagram);
   saveDiagram(key, diagram); saveMine([pattern]);
   const backup = recoveryFile(pendingSaves());
   expect(readRecovery(backup)).toHaveLength(3);
   failSession = false; failLocal = false; retrySaves(); session.clear(); local.clear();
   restoreRecovery(backup);
-  expect(JSON.parse(session.get(MODES.comp.storageKey)!)).toEqual(state);
+  expect(session.get(MODES.comp.storageKey)).toBe(diagram);
   expect(savedDiagram(key)).toBe(diagram);
   expect(loadMine().map((p) => p.text)).toEqual([pattern.text]);
 });
@@ -208,14 +204,12 @@ test.each([
   'flowchart TB\n%% mermantics-kind-names []',
   'flowchart TB\n%% mermantics-pattern-uses [null]',
   'flowchart TB\n%% mermantics-layout {}\n%% mermantics-layout {}',
-])("corrupt diagram or computation view cannot overwrite any stored work (%s)", (text) => {
+])("corrupt diagram or lab sketch cannot overwrite any stored work (%s)", (text) => {
   session.set(key, diagram);
   session.set(MODES.datastore.storageKey, diagram);
-  const options = freshState();
-  options.options[0]!.views.terms = text;
   for (const entry of [
     { area: "session" as const, key, text },
-    { area: "session" as const, key: MODES.comp.storageKey, text: JSON.stringify(options) },
+    { area: "session" as const, key: MODES.comp.storageKey, text },
   ]) {
     const backup = recoveryFile([
       { area: "session", key: MODES.datastore.storageKey, text: 'flowchart TB\nB["Replacement"]' }, entry,
@@ -315,13 +309,15 @@ test("downloads preserve legacy pattern source and duplicate IDs without blockin
   } finally { vi.useRealTimers(); }
 });
 
-test("recovery errors identify the section, option/view, or pattern and retain the reason", () => {
+test("recovery errors identify the section or pattern and retain the reason", () => {
   const invalid = 'flowchart TB\n%% mermantics-layout null';
   expect(() => readRecovery(recoveryFile([{ area: "session", key, text: invalid }]))).toThrow(/Model anything: Invalid mermantics-layout/);
   expect(() => readRecovery(recoveryFile([{ area: "local", key: MINE_KEY,
     text: JSON.stringify([pattern.text + "\n%% mermantics-usecase null"]) }]))).toThrow(/Custom patterns:.*Invalid mermantics-usecase/);
-  const options = freshState();
-  options.options[0]!.title = "My option";
-  options.options[0]!.views.terms = invalid;
-  expect(() => readRecovery(recoveryFile([{ area: "session", key: MODES.comp.storageKey, text: JSON.stringify(options) }]))).toThrow(/My option \/ Terms: Invalid mermantics-layout/);
+  expect(() => readRecovery(recoveryFile([{ area: "session", key: MODES.comp.storageKey, text: invalid }]))).toThrow(/Pattern Design Lab: Invalid mermantics-layout/);
+});
+
+
+test.each(["mermantics-comp-options", "mermantics-comp-canvas"])("retired storage destination %s is not restored", (key) => {
+  expect(() => readRecovery(recoveryFile([{ area: "session", key, text: diagram }]))).toThrow("Unknown diagram destination");
 });
