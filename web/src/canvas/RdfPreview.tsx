@@ -21,7 +21,7 @@ export function RdfPreview({ data, dataset, boxes, arrows }: {
   return <section aria-label={`RDF for ${dataset.name || dataset.id}`}>
     <h4>Turtle preview</h4>
     <p>Declarations and explicit dataset content only. No inference: queries do not see subclass membership.
-      Each dataset is separate; the same individual ID has the same IRI in every dataset.</p>
+      Each dataset is separate; the same individual local name has the same IRI in every dataset.</p>
     <details><summary>Generated IRIs</summary><ul>
       {rdf.iris.map(v => <li key={`${v.kind}:${v.id}`}>{v.kind} {v.id}: <code>{v.iri}</code></li>)}
     </ul></details>
@@ -30,6 +30,9 @@ export function RdfPreview({ data, dataset, boxes, arrows }: {
     </ul></div>}
     {rdf.undeclared.length > 0 && <details><summary>Undeclared diagram elements (no triples)</summary><ul>
       {rdf.undeclared.map((d, index) => <li key={index}>{d.location}: {d.message}</li>)}
+    </ul></details>}
+    {rdf.subclasses.length > 0 && <details><summary>Subclass arrows: not part of the RDF in this phase</summary><ul>
+      {rdf.subclasses.map((description, index) => <li key={index}>{description}</li>)}
     </ul></details>}
     {ready?.error ? <p role="alert">Could not generate Turtle: {ready.error}</p> : ready?.text !== undefined ? <>
       <pre aria-label={`Turtle for ${dataset.id}`}>{ready.text}</pre>

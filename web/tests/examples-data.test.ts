@@ -131,3 +131,27 @@ test("saving and inserting patterns omit examples and leave source data intact",
   expect(d.examplesLine).toBe(line);
   expect(readExamples().data).toEqual(emptyExamples());
 });
+test("explicit IRI local names survive version 1 serialization, history and recovery", () => {
+  const data = sample(); data.classes[0]!.iri = "Human"; data.properties[0]!.iri = "WorksFor";
+  data.datasets[0]!.individuals[0]!.iri = "PersonOne";
+  const line = writeExamples(data);
+  expect(readExamples(fromMermaid(save(line)).examplesLine).data).toEqual(data);
+  expect(() => validateRecoveryDiagram(save(line))).not.toThrow();
+  const entries = [{ area: "session" as const, key: MODES.comp.storageKey, text: save(line) }];
+  expect(readRecovery(recoveryFile(entries))).toEqual(entries);
+  const h = new History(); h.reset(snapshotOf(diagram.boxes, diagram.arrows, [], diagram.useCase));
+  h.record(snapshotOf(diagram.boxes, diagram.arrows, [], diagram.useCase, line));
+  expect(h.undo()!.examplesLine).toBeUndefined(); expect(h.redo()!.examplesLine).toBe(line);
+  // Semantic problems stay recoverable so users can repair them.
+  data.classes[0]!.iri = ""; data.properties[0]!.iri = data.properties[1]!.id;
+  expect(() => validateRecoveryDiagram(save(writeExamples(data)))).not.toThrow();
+});
+test.each(["class", "property", "individual"])("recovery rejects wrongly typed %s IRI local names", kind => {
+  const data = sample();
+  const entry = kind === "class" ? data.classes[0]! : kind === "property" ? data.properties[0]! : data.datasets[0]!.individuals[0]!;
+  for (const bad of [null, 42, {}, []]) {
+    (entry as any).iri = bad;
+    expect(isExamples(data)).toBe(false);
+    expect(() => validateRecoveryDiagram(save(`%% mermantics-examples ${JSON.stringify(data)}`))).toThrow();
+  }
+});

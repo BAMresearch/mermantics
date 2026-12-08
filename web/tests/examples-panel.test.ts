@@ -105,3 +105,36 @@ test("Turtle is derived, read-only and downloaded per dataset without changing m
   expect(host.querySelector('pre[aria-label="Turtle for Demo"]')!.textContent).not.toContain('007');
   expect(host.textContent).toContain("Omitted from RDF");
 });
+async function input(label: string, value: string) {
+  const el = host.querySelector<HTMLInputElement>(`input[aria-label="${label}"]`)!;
+  await act(async () => {
+    Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, "value")!.set!.call(el, value);
+    el.dispatchEvent(new Event("input", { bubbles: true }));
+  });
+}
+test("local names initialize from display names and remain editable independently", async () => {
+  const renamed = { ...diagram, boxes: diagram.boxes.map(b => b.id === "Person" ? { ...b, data: { ...b.data, name: "Human being" } } : b) };
+  function Harness() { const [line, setLine] = useState<string>(); saved = line;
+    return createElement(ExamplesPanel, { ...renamed, line, onChange: setLine }); }
+  await act(async () => root.render(createElement(Harness)));
+  await submit("Declare class", { box: "Person" });
+  expect(readExamples(saved).data.classes[0]).toEqual({ box: "Person", iri: "HumanBeing" });
+  await submit("Declare property", { arrow: diagram.arrows[0]!.id, kind: "datatype", valueType: "xsd:integer" });
+  expect(readExamples(saved).data.properties[0]!.iri).toBe("Age");
+  await submit("Add dataset", { name: "Demo" });
+  await submit("Add individual", { name: "Alice Smith", classes: "Person" });
+  expect(readExamples(saved).data.datasets[0]!.individuals[0]!.iri).toBe("AliceSmith");
+  await input("IRI local name for class Person", "Person");
+  expect(readExamples(saved).data.classes[0]!.iri).toBe("Person");
+  expect(host.textContent).toContain("Queries that use the old IRI no longer match.");
+  await input("IRI local name for property Age", "Years");
+  await select("Kind of Age", "object");
+  expect(readExamples(saved).data.properties[0]!.iri).toBe("Years");
+  await input("IRI local name for individual Demo / AliceSmith", "Alice");
+  await input("Name of AliceSmith", "New name");
+  expect(readExamples(saved).data.datasets[0]!.individuals[0]!.iri).toBe("Alice");
+  expect(host.textContent).toContain("https://example.invalid/mermantics/individual/Alice");
+  await input("IRI local name for class Person", "");
+  expect(readExamples(saved).data.classes[0]!.iri).toBe("");
+  expect(host.textContent).toContain("IRI local name must not be empty");
+});

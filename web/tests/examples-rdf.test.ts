@@ -21,16 +21,16 @@ test("exact OWL declarations and explicit content per dataset; Turtle preserves 
     const result = generate(data, index);
     expect(result.omitted).toEqual([]);
     const expected = new Parser().parse(Object.entries(ns).map(([p, iri]) => `@prefix ${p}: <${iri}>.\n`).join("") + `
-      :Person a owl:Class. :Organization a owl:Class.
-      p:Person a owl:ObjectProperty. p:Age a owl:DatatypeProperty.
-      i:Alice a owl:NamedIndividual, :Person, :Organization; p:Person i:Lab; p:Age "${lexical}"^^xsd:integer.
-      i:Lab a owl:NamedIndividual, :Organization.
+      :Person a owl:Class; rdfs:label "Person". :Organization a owl:Class; rdfs:label "Organization".
+      p:Person a owl:ObjectProperty; rdfs:label "member". p:Age a owl:DatatypeProperty; rdfs:label "age".
+      i:Alice a owl:NamedIndividual, :Person, :Organization; rdfs:label "Display name"; p:Person i:Lab; p:Age "${lexical}"^^xsd:integer.
+      i:Lab a owl:NamedIndividual, :Organization; rdfs:label "Lab".
     `);
     expect(new Set(result.quads.map(q => JSON.stringify(q)))).toEqual(new Set(expected.map(q => JSON.stringify(q))));
     const turtle = await datasetTurtle(result.quads);
     for (const prefix of ["", "p", "i"]) expect(turtle).toContain(`@prefix ${prefix}: <${ns[prefix as "" | "p" | "i"]}>`);
     expect(new Set(new Parser().parse(turtle).map(q => JSON.stringify(q)))).toEqual(new Set(expected.map(q => JSON.stringify(q))));
-    expect(result.undeclared.map(v => v.location)).toEqual(expect.arrayContaining(["box Value", "box Unused", `arrow ${diagram.arrows[2]!.id}`]));
+    expect(result.undeclared.map(v => v.location)).toEqual(expect.arrayContaining(["box Value", "box Unused"]));
   }
   expect(generate(data).iris.find(v => v.id === "Alice")!.iri).toBe(generate(data, 1).iris.find(v => v.id === "Alice")!.iri);
   expect(writeExamples(data)).toBe(saved);
@@ -49,7 +49,7 @@ test("invalid entries and their dependent assertions are omitted without repairi
   const saved = writeExamples(data); const result = generate(data);
   expect(result.quads.some(q => q.subject.value === ns.i + "Alice")).toBe(false);
   expect(result.omitted.map(v => v.location)).toEqual(expect.arrayContaining(["class Gone", "individual Alice", "assertion Membership", "assertion Age", "assertion Broken"]));
-  expect(result.quads).toHaveLength(6); // two classes, two properties, and Lab's two types
+  expect(result.quads).toHaveLength(11); // six declaration/type triples and five labels
   expect(writeExamples(data)).toBe(saved);
 });
 test.each(["literal", "kind", "arrow", "placeholder"])("excludes %s diagnostics and reports omissions", kind => {
@@ -70,7 +70,7 @@ test("ID encoding is deterministic, separates kinds and never uses names", () =>
   expect(entityIri("class", "individual/Alice")).not.toBe(entityIri("individual", "Alice"));
   const data = sample(); const before = generate(data).quads;
   data.datasets[0]!.name = "Renamed"; data.datasets[0]!.individuals[0]!.name = "Renamed";
-  expect(generate(data).quads).toEqual(before);
+  expect(generate(data).quads.filter(q => q.predicate.value !== ns.rdfs + "label")).toEqual(before.filter(q => q.predicate.value !== ns.rdfs + "label"));
 });
 test("unencodable IDs are diagnosed, including dependent assertions", () => {
   const data = sample(); data.datasets[0]!.individuals[0]!.id = "\ud800";
@@ -86,4 +86,53 @@ test("malformed Unicode literals are omitted instead of breaking Turtle download
   expect(result.omitted.some(v => v.message.includes("Invalid xsd:string literal"))).toBe(true);
   const turtle = await datasetTurtle(result.quads);
   expect(() => encodeURIComponent(turtle)).not.toThrow();
+});
+test("explicit local names override IDs; renames only update labels", () => {
+  const data = sample(); data.classes[0]!.iri = "Human"; data.properties[0]!.iri = "Member";
+  for (const d of data.datasets) d.individuals[0]!.iri = "Someone";
+  const result = generate(data);
+  expect(result.iris.map(i => i.iri)).toEqual(expect.arrayContaining([ns[""] + "Human", ns.p + "Member", ns.i + "Someone"]));
+  expect(generate(data, 1).iris).toEqual(result.iris);
+  const renamedBoxes = diagram.boxes.map(b => ({ ...b, data: { ...b.data, name: "New class label" } }));
+  const renamedArrows = diagram.arrows.map(a => ({ ...a, data: { ...a.data!, words: "New property label" } }));
+  data.datasets[0]!.individuals[0]!.name = "New individual label";
+  const renamed = datasetRdf(data, data.datasets[0]!, renamedBoxes, renamedArrows);
+  expect(renamed.iris).toEqual(result.iris);
+  expect(renamed.quads.filter(q => q.predicate.value === ns.rdfs + "label").map(q => q.object.value))
+    .toEqual(expect.arrayContaining(["New class label", "New property label", "New individual label"]));
+});
+test.each(["class", "property", "individual"] as const)("duplicate %s local names omit all conflicts and dependent content", kind => {
+  const data = sample();
+  const entries = kind === "class" ? data.classes : kind === "property" ? data.properties : data.datasets[0]!.individuals;
+  // Includes a collision with the second entry's legacy ID fallback.
+  entries[0]!.iri = kind === "class" ? "Organization" : kind === "property" ? "Age" : "Lab";
+  const result = generate(data);
+  expect(result.omitted.filter(d => d.message.startsWith("Duplicate IRI local name"))).toHaveLength(2);
+  expect(result.iris.filter(i => i.kind === kind)).toEqual([]);
+  expect(result.quads.some(q => q.predicate.value === ns.p + "Person" || q.predicate.value === ns.p + "Age")).toBe(false);
+});
+test.each(["class", "property", "individual"] as const)("empty %s local names remain data but are omitted", kind => {
+  const data = sample();
+  const entry = kind === "class" ? data.classes[0]! : kind === "property" ? data.properties[0]! : data.datasets[0]!.individuals[0]!;
+  entry.iri = " ";
+  expect(() => writeExamples(data)).not.toThrow();
+  expect(generate(data).omitted.some(d => d.message === "IRI local name must not be empty")).toBe(true);
+});
+test("empty display names produce no label; same local names across kinds are valid", () => {
+  const data = sample();
+  data.classes[0]!.iri = data.properties[0]!.iri = data.datasets[0]!.individuals[0]!.iri = "Same";
+  data.datasets[0]!.individuals.forEach(i => { i.name = ""; });
+  const result = datasetRdf(data, data.datasets[0]!, diagram.boxes.map(b => ({ ...b, data: { ...b.data, name: "" } })),
+    diagram.arrows.map(a => ({ ...a, data: { ...a.data!, words: "" } })));
+  expect(result.omitted).toEqual([]);
+  expect(result.quads.some(q => q.predicate.value === ns.rdfs + "label")).toBe(false);
+});
+test("undeclared arrows use display descriptions and subclass arrows have a separate list", () => {
+  const data = sample(); data.properties = [];
+  const arrows = [...diagram.arrows, { ...diagram.arrows[0]!, id: "internal-inherit-id", data: { ...diagram.arrows[0]!.data!, kind: "inherit" as const, words: "is a kind of" } }];
+  const result = datasetRdf(data, data.datasets[0]!, diagram.boxes, arrows);
+  expect(result.undeclared.map(d => d.location)).toContain("Person → Organization: member");
+  expect(result.subclasses).toEqual(["Person → Unused: is a kind of", "Person → Organization: is a kind of"]);
+  for (const arrow of arrows) expect(JSON.stringify([...result.undeclared, ...result.subclasses])).not.toContain(arrow.id);
+  expect(result.quads.some(q => q.predicate.value === ns.rdfs + "subClassOf")).toBe(false);
 });
