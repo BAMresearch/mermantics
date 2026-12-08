@@ -1655,3 +1655,67 @@ test("pattern lab opens a domain-neutral pattern and recovers its latest edits",
     { area: "session", key: mode.storageKey, text },
   ]))[0]!.text).toBe(text);
 });
+
+test.each(["process", "mse", "datastore", "comp"] as const)("%s preserves examples on open, edits and autosave; only lab shows tab", async id => {
+  const line = '%% mermantics-examples {"version":1,"classes":[{"box":"A"}],"properties":[],"datasets":[{"id":"One","name":"One","individuals":[],"assertions":[]},{"id":"Two","name":"Two","individuals":[],"assertions":[]}]}';
+  const mode = MODES[id]; storage.set(mode.storageKey, 'flowchart TB\nA["A"]\n' + line);
+  await mount(mode);
+  expect(nodes().map(b => b.id)).toEqual(["A"]);
+  const tab = Array.from(container.querySelectorAll<HTMLButtonElement>('[role="tab"]')).find(b => b.textContent === "Examples");
+  expect(!!tab).toBe(id === "comp");
+  await act(async () => move("A", 70));
+  await act(async () => vi.advanceTimersByTime(801));
+  expect(fromMermaid(storage.get(mode.storageKey)!).examplesLine).toBe(line);
+  await click("Undo"); await click("Redo");
+  await act(async () => vi.advanceTimersByTime(801));
+  expect(fromMermaid(storage.get(mode.storageKey)!).examplesLine).toBe(line);
+});
+
+test("malformed examples startup keeps canvas and original line; removal participates in undo/redo", async () => {
+  const mode = MODES.comp; const line = '  %% mermantics-examples {bad  ';
+  storage.set(mode.storageKey, 'flowchart TB\nA["Saved work"]\n' + line);
+  await mount(mode);
+  expect(nodes()[0]!.data.name).toBe("Saved work");
+  expect(container.textContent).toContain("examples metadata could not be read");
+  await act(async () => vi.advanceTimersByTime(801));
+  expect(storage.get(mode.storageKey)).toContain(line);
+  const tab = Array.from(container.querySelectorAll<HTMLButtonElement>('[role="tab"]')).find(b => b.textContent === "Examples")!;
+  await act(async () => tab.click());
+  const remove = Array.from(container.querySelectorAll('button')).find(b => b.textContent === "Remove malformed line")!;
+  await act(async () => remove.click());
+  await act(async () => vi.advanceTimersByTime(801));
+  expect(storage.get(mode.storageKey)).not.toContain("mermantics-examples");
+  await click("Undo");
+  await act(async () => vi.advanceTimersByTime(801));
+  expect(storage.get(mode.storageKey)).toContain(line);
+  await click("Redo");
+  await act(async () => vi.advanceTimersByTime(801));
+  expect(storage.get(mode.storageKey)).not.toContain("mermantics-examples");
+});
+
+test("lab dataset edits enter history and replacement clears examples", async () => {
+  const mode = MODES.comp;
+  storage.set(mode.storageKey, 'flowchart TB\nA["A"]');
+  await mount(mode);
+  const tab = Array.from(container.querySelectorAll<HTMLButtonElement>('[role="tab"]')).find(b => b.textContent === "Examples")!;
+  await act(async () => tab.click());
+  const addDataset = async (name: string) => {
+    const add = Array.from(container.querySelectorAll('button')).find(b => b.textContent === "Add dataset")!;
+    const form = add.closest('form')!;
+    (form.elements.namedItem('name') as HTMLInputElement).value = name;
+    await act(async () => form.dispatchEvent(new Event('submit', { bubbles: true, cancelable: true })));
+  };
+  await addDataset("One"); await addDataset("Two");
+  await act(async () => vi.advanceTimersByTime(801));
+  expect(storage.get(mode.storageKey)).toContain('"name":"Two"');
+  await click("Undo");
+  await act(async () => vi.advanceTimersByTime(801));
+  expect(storage.get(mode.storageKey)).toContain('"name":"One"');
+  expect(storage.get(mode.storageKey)).not.toContain('"name":"Two"');
+  await click("Redo");
+  await act(async () => vi.advanceTimersByTime(801));
+  expect(storage.get(mode.storageKey)).toContain('"name":"Two"');
+  await click("New");
+  await act(async () => vi.advanceTimersByTime(801));
+  expect(storage.get(mode.storageKey)).not.toContain('mermantics-examples');
+});

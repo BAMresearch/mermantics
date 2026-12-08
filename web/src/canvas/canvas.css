@@ -581,3 +581,9 @@ button, input, select, textarea { font: inherit; color: inherit; }
 .validation-stale .box.has-error, .validation-stale .box.has-warning { border-style: dashed; }
 .validation-stale .box .badge { opacity: 0.65; filter: saturate(0.45); }
 .validation-stale .react-flow__edge.validation-problem { opacity: 0.55; }
+
+.examples-panel { padding: 12px; overflow-wrap: anywhere; }
+.examples-panel label { display: grid; gap: 4px; margin: 8px 0; }
+.examples-panel form, .examples-panel fieldset, .examples-panel .example-entry { margin: 12px 0; padding: 10px; border: 1px solid var(--border, #ccc); min-width: 0; }
+.examples-panel input, .examples-panel select { width: 100%; min-width: 0; box-sizing: border-box; }
+.examples-panel pre { white-space: pre-wrap; }

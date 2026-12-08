@@ -321,3 +321,29 @@ test("recovery errors identify the section or pattern and retain the reason", ()
 test.each(["mermantics-comp-options", "mermantics-comp-canvas"])("retired storage destination %s is not restored", (key) => {
   expect(() => readRecovery(recoveryFile([{ area: "session", key, text: diagram }]))).toThrow("Unknown diagram destination");
 });
+
+test("corrupt examples reject the entire recovery before any destination changes", () => {
+  session.set(MODES.process.storageKey, "existing process work");
+  session.set(MODES.comp.storageKey, "existing lab work");
+  const before = [...session];
+  const file = recoveryFile([
+    { area: "session", key: MODES.process.storageKey, text: diagram },
+    { area: "session", key: MODES.comp.storageKey, text: diagram + '\n%% mermantics-examples {bad' },
+  ]);
+  expect(() => restoreRecovery(file)).toThrow("Invalid JSON");
+  expect([...session]).toEqual(before);
+});
+
+test("valid examples survive recovery download and restoring browser storage", () => {
+  const line = '%% mermantics-examples {"version":1,"classes":[{"box":"Missing"}],"properties":[],"datasets":[{"id":"A","name":"A","individuals":[],"assertions":[]},{"id":"B","name":"B","individuals":[],"assertions":[]}]}';
+  const entries = [{ area: "session" as const, key: MODES.comp.storageKey, text: diagram + '\n' + line }];
+  let downloaded: Blob | undefined;
+  vi.spyOn(URL, 'createObjectURL').mockImplementation(blob => { downloaded = blob as Blob; return 'blob:recovery'; });
+  vi.spyOn(HTMLAnchorElement.prototype, 'click').mockImplementation(() => {});
+  downloadRecovery(entries);
+  expect(downloaded).toBeDefined();
+  const file = recoveryFile(entries);
+  restoreRecovery(file);
+  expect(session.get(MODES.comp.storageKey)).toBe(entries[0]!.text);
+  expect(readRecovery(file)).toEqual(entries);
+});

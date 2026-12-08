@@ -6,6 +6,7 @@
  * the findings come back with box ids and arrow indexes and are shown on the canvas.
  */
 
+import { ExamplesPanel } from "./ExamplesPanel.js";
 import {
   Background, ConnectionMode, SelectionMode, MarkerType, MiniMap, ReactFlow, useEdgesState, useNodesInitialized, useNodesState,
   useReactFlow,
@@ -83,8 +84,8 @@ function structureKey(boxes: Box[], arrows: Arrow[]): string {
  * What counts as a change to an opened diagram: everything it is saved with (its Mermaid text),
  * except where the boxes are, which changes when a diagram is laid out after opening.
  */
-function contentKey(boxes: Box[], arrows: Arrow[], uses: PatternUse[], useCase: UseCase | null): string {
-  return toMermaid(boxes, arrows, useCase ?? emptyUseCase(), uses).split("\n")
+function contentKey(boxes: Box[], arrows: Arrow[], uses: PatternUse[], useCase: UseCase | null, examplesLine?: string): string {
+  return toMermaid(boxes, arrows, useCase ?? emptyUseCase(), uses, "TB", examplesLine).split("\n")
     .filter((line) => !line.startsWith("%% mermantics-layout ")).join("\n");
 }
 
@@ -168,7 +169,7 @@ export function App({ mode, onHome }: { mode: Mode; onHome: () => void }) {
   const store = useCallback((text: string) => {
     if (opened.current === null) return;
     if (!changed.current) {
-      const now = contentKey(boxesRef.current, arrowsRef.current, usesRef.current, mode.options ? null : useCaseRef.current);
+      const now = contentKey(boxesRef.current, arrowsRef.current, usesRef.current, mode.options ? null : useCaseRef.current, examplesRef.current);
       if (now === opened.current) return;
       changed.current = true;
     }
@@ -234,7 +235,10 @@ export function App({ mode, onHome }: { mode: Mode; onHome: () => void }) {
   }, [closeConnections, work]);
   const [notice, setNotice] = useState("");
   const [useCase, setUseCase] = useState<UseCase>(() => opts?.useCase ?? emptyUseCase());
-  const [tab, setTab] = useState<"model" | "usecase" | "option">("model");
+  const [examplesLine, setExamplesLine] = useState<string>();
+  const examplesRef = useRef(examplesLine);
+  examplesRef.current = examplesLine;
+  const [tab, setTab] = useState<"model" | "usecase" | "option" | "examples">("model");
   const [workshop, setWorkshop] = useState(false);
   const [showMermaid, setShowMermaid] = useState(false);
   /** While the canvas is saved as a picture: drawn without the selection, and no second export. */
@@ -301,7 +305,7 @@ export function App({ mode, onHome }: { mode: Mode; onHome: () => void }) {
   const history = useRef(new History()).current;
   const [undoable, setUndoable] = useState({ undo: false, redo: false });
   const docNow = useCallback(() => snapshotOf(boxesRef.current, arrowsRef.current, usesRef.current,
-                                              mode.options ? null : useCaseRef.current), [mode.options]);
+                                              mode.options ? null : useCaseRef.current, examplesRef.current), [mode.options]);
   /**
    * Make the canvas as it is now a step. Not while a box is being dragged (the whole drag is one
    * step), and not while typing in a field: that becomes one step when the field is left. Until
@@ -316,7 +320,7 @@ export function App({ mode, onHome }: { mode: Mode; onHome: () => void }) {
     const next = { undo: typing || history.canUndo, redo: !typing && history.canRedo };
     setUndoable((u) => (u.undo === next.undo && u.redo === next.redo ? u : next));
   }, [docNow, history]);
-  useEffect(() => { recordEdit(); }, [boxes, arrows, patternUses, useCase, recordEdit]);
+  useEffect(() => { recordEdit(); }, [boxes, arrows, patternUses, useCase, examplesLine, recordEdit]);
   useEffect(() => {
     const left = (e: FocusEvent) => { if (isTextEntry(e.target as Element | null)) recordEdit(true); };
     document.addEventListener("focusout", left);
@@ -333,7 +337,7 @@ export function App({ mode, onHome }: { mode: Mode; onHome: () => void }) {
   }, [boxes, arrows, pending, linking, validConnection, closeConnections]);
   /** The canvas as Mermaid. In the computations section the use case is kept with the workshop, not in each diagram. */
   const textNow = useCallback(() => toMermaid(boxesRef.current, arrowsRef.current,
-                                              mode.options ? emptyUseCase() : useCaseRef.current, usesRef.current),
+                                              mode.options ? emptyUseCase() : useCaseRef.current, usesRef.current, "TB", examplesRef.current),
                               [mode.options]);
   useEffect(() => {
     if (mode.options) setOpts((s) => (s && s.useCase !== useCase ? { ...s, useCase } : s));
@@ -367,7 +371,7 @@ export function App({ mode, onHome }: { mode: Mode; onHome: () => void }) {
         recordEdit(true);
       } else {
         // The layout that follows opening a diagram is part of opening it.
-        history.amend((s) => snapshotOf(applyPositions(s.boxes, snapshot, placed), s.arrows, s.uses, s.useCase));
+        history.amend((s) => snapshotOf(applyPositions(s.boxes, snapshot, placed), s.arrows, s.uses, s.useCase, s.examplesLine));
       }
       fitDocument(valid);
     } catch (error) {
@@ -403,11 +407,13 @@ export function App({ mode, onHome }: { mode: Mode; onHome: () => void }) {
       relayout.current = !imported.positioned && placed.length > 0;
       const uses = readUses(imported.patternUses);
       // Commit refs and the baseline together; measurement updates must not disable saving.
-      opened.current = contentKey(placed, imported.arrows, uses, mode.options ? null : imported.useCase);
+      opened.current = contentKey(placed, imported.arrows, uses, mode.options ? null : imported.useCase, imported.examplesLine);
       changed.current = persist || !(untouched || target);
       boxesRef.current = placed;
       arrowsRef.current = imported.arrows;
       usesRef.current = uses;
+      examplesRef.current = imported.examplesLine;
+      setExamplesLine(imported.examplesLine);
       setBoxes(placed);
       setArrows(imported.arrows);
       if (!mode.options) {
@@ -514,12 +520,12 @@ export function App({ mode, onHome }: { mode: Mode; onHome: () => void }) {
       });
       // Automatic classification alone must not turn an untouched example into saved work.
       if (!changed.current && opened.current === contentKey(boxesRef.current, arrowsRef.current, usesRef.current,
-                                                            mode.options ? null : useCaseRef.current)) {
+                                                            mode.options ? null : useCaseRef.current, examplesRef.current)) {
         opened.current = contentKey(apply(boxesRef.current), arrowsRef.current, usesRef.current,
-                                    mode.options ? null : useCaseRef.current);
+                                    mode.options ? null : useCaseRef.current, examplesRef.current);
       }
       setBoxes(apply);
-      history.amend((s) => snapshotOf(apply(s.boxes), s.arrows, s.uses, s.useCase));
+      history.amend((s) => snapshotOf(apply(s.boxes), s.arrows, s.uses, s.useCase, s.examplesLine));
     }).catch((error: Error) => {
       if (active && work.owns(document)) setNotice(`Could not classify boxes: ${error.message}`);
     });
@@ -548,7 +554,7 @@ export function App({ mode, onHome }: { mode: Mode; onHome: () => void }) {
       const snapBoxes = boxesRef.current;
       const snapArrows = arrowsRef.current;
       const snapUses = usesRef.current;
-      const text = toMermaid(snapBoxes, snapArrows, mode.options ? emptyUseCase() : useCaseRef.current, snapUses);
+      const text = toMermaid(snapBoxes, snapArrows, mode.options ? emptyUseCase() : useCaseRef.current, snapUses, "TB", examplesRef.current);
       store(text);
       try {
         const checked = await check(text, { latest: true });
@@ -601,7 +607,7 @@ export function App({ mode, onHome }: { mode: Mode; onHome: () => void }) {
     if (!ready) return;
     const timer = setTimeout(() => store(textNow()), 800);
     return () => clearTimeout(timer);
-  }, [boxes, arrows, useCase, patternUses, ready, store, textNow]);
+  }, [boxes, arrows, useCase, patternUses, examplesLine, ready, store, textNow]);
 
   // Save what is still waiting for its timer, and say whether there is work here, even if the
   // browser did not let it be saved. Called when the tab is closed or left, and when the canvas
@@ -990,7 +996,7 @@ export function App({ mode, onHome }: { mode: Mode; onHome: () => void }) {
       void exportResults();
       return;
     }
-    const md = toMarkdown(useCase, boxes, toMermaid(boxes, arrows, useCase), mode.ontology ? checkState.result || checkState.status : null);
+    const md = toMarkdown(useCase, boxes, toMermaid(boxes, arrows, useCase, [], "TB", examplesLine), mode.ontology ? checkState.result || checkState.status : null);
     const base = (useCase.title || docName.replace(/\.mmd$/, "")).replace(/[^\p{L}\p{N}]+/gu, "-").replace(/^-|-$/g, "") || "use-case";
     save(md, `${base}.md`);
   };
@@ -1049,6 +1055,8 @@ export function App({ mode, onHome }: { mode: Mode; onHome: () => void }) {
     setBoxes(restored.boxes);
     setArrows(restored.arrows);
     setPatternUses(s.uses);
+    examplesRef.current = s.examplesLine;
+    setExamplesLine(s.examplesLine);
     if (s.useCase) {
       useCaseRef.current = s.useCase;
       setUseCase(s.useCase);
@@ -1274,7 +1282,7 @@ export function App({ mode, onHome }: { mode: Mode; onHome: () => void }) {
                                onChoose={(name) => { if (!validConnection(linking)) return; addLink(linking, name); closeConnections(); }} />
           )}
           {showMermaid && (
-            <MermaidPanel text={toMermaid(boxes, arrows, mode.options ? emptyUseCase() : useCase, patternUses)} onClose={() => setShowMermaid(false)} />
+            <MermaidPanel text={toMermaid(boxes, arrows, mode.options ? emptyUseCase() : useCase, patternUses, "TB", examplesLine)} onClose={() => setShowMermaid(false)} />
           )}
         </main>
         {comparing && opts && (
@@ -1301,13 +1309,17 @@ export function App({ mode, onHome }: { mode: Mode; onHome: () => void }) {
                     onClick={() => setTab("usecase")}>
               Use case{useCase.questions.length ? ` · ${useCase.questions.length} Q` : ""}
             </button>
+            {mode.patternLab && <button type="button" role="tab" aria-selected={tab === "examples"} className={tab === "examples" ? "on" : ""}
+              onClick={() => setTab("examples")}>Examples</button>}
             {mode.options && (
               <button type="button" role="tab" aria-selected={tab === "option"} className={tab === "option" ? "on" : ""}
                       onClick={() => setTab("option")}>Option</button>
             )}
             <button type="button" className="sheet-close" aria-label="Close" onClick={() => setDrawer(null)}>Close</button>
           </div>
-          {tab === "option" && opts && currentOption ? (
+          {tab === "examples" && mode.patternLab ? (
+            <ExamplesPanel line={examplesLine} onChange={setExamplesLine} boxes={boxes} arrows={arrows} />
+          ) : tab === "option" && opts && currentOption ? (
             <OptionPanel option={currentOption} view={opts.current.view}
                          onChange={(patch) => setOpts((s) => (s ? { ...s, options: s.options.map((o) => (o.id === currentOption.id ? { ...o, ...patch } : o)) } : s))}
                          onCopy={() => addOption(currentOption)} onNew={() => addOption(null)}

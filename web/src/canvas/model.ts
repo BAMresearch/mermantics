@@ -9,6 +9,7 @@
  * their class (App.classify).
  */
 
+import { readExamples } from "./examples.js";
 import { hasStrings, isPosition, isRecord, isRecordList, isStringArray } from "./validation.js";
 
 import type { Edge as FlowEdge, Node as FlowNode } from "@xyflow/react";
@@ -227,7 +228,7 @@ function styleClass(d: BoxData): string {
 
 /** Mermaid text for the canvas. Arrows are written in canvas order, so finding `edgeIndex` = arrow index. */
 export function toMermaid(boxes: Box[], arrows: Arrow[], useCase: UseCase = emptyUseCase(), patternUses: unknown[] = [],
-                          direction = "TB"): string {
+                          direction = "TB", examplesLine?: string): string {
   const out = [`flowchart ${direction}`, ""];
   for (const b of boxes) out.push(`    ${b.id}["${boxLabel(b.data)}"]:::${styleClass(b.data)}`);
   out.push("");
@@ -276,6 +277,7 @@ export function toMermaid(boxes: Box[], arrows: Arrow[], useCase: UseCase = empt
     out.push(USE_CASE_PREFIX + JSON.stringify(kept));
   }
   if (patternUses.length) out.push(PATTERN_USES_PREFIX + JSON.stringify(patternUses));
+  if (examplesLine !== undefined) out.push(examplesLine);
   out.push("");
   return out.join("\n");
 }
@@ -283,6 +285,7 @@ export function toMermaid(boxes: Box[], arrows: Arrow[], useCase: UseCase = empt
 // ---- import --------------------------------------------------------------------------------
 
 export interface Imported {
+  examplesLine?: string;
   boxes: Box[];
   arrows: Arrow[];
   positioned: boolean; // true if every box had a stored position
@@ -347,6 +350,10 @@ function readArrow(raw: string): { name: string; curie: string; words: string; o
 export function fromMermaid(text: string): Imported {
   const diagram = mermaid.parse(text);
   const warnings = diagram.findings.map((f) => `${f.where ? `${f.where}: ` : ""}${f.message}`);
+  const exampleLines = text.split(/\r?\n/).filter(line => /^\s*%%\s*mermantics-examples(?:\s|$)/.test(line));
+  const examplesLine = exampleLines.length ? exampleLines.join("\n") : undefined;
+  const examplesError = readExamples(examplesLine).error;
+  if (examplesError) warnings.push(examplesError);
   const pos = new Map<string, [number, number]>();
   let kinds: Record<string, unknown> = {};
   let kindNames: Record<string, unknown> = {};
@@ -440,5 +447,5 @@ export function fromMermaid(text: string): Imported {
   });
   const unclassified = boxes.filter((b) => b.data.kind === "other" && b.data.classId && !isShapeKind(kinds[b.id]))
     .map((b) => b.id);
-  return { boxes, arrows, unclassified, positioned: boxes.every((b) => pos.has(b.id)), useCase, patternUses, warnings };
+  return { examplesLine, boxes, arrows, unclassified, positioned: boxes.every((b) => pos.has(b.id)), useCase, patternUses, warnings };
 }
