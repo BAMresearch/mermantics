@@ -1663,10 +1663,19 @@ test.each(["process", "mse", "datastore", "comp"] as const)("%s preserves exampl
   expect(nodes().map(b => b.id)).toEqual(["A"]);
   const tab = Array.from(container.querySelectorAll<HTMLButtonElement>('[role="tab"]')).find(b => b.textContent === "Examples");
   expect(!!tab).toBe(id === "comp");
+  if (tab) {
+    await act(async () => tab.click());
+    expect(container.querySelectorAll('pre[aria-label^="Turtle for"]')).toHaveLength(2);
+    expect(button("Undo").disabled).toBe(true);
+  } else expect(container.querySelectorAll('pre[aria-label^="Turtle for"]')).toHaveLength(0);
   await act(async () => move("A", 70));
   await act(async () => vi.advanceTimersByTime(801));
   expect(fromMermaid(storage.get(mode.storageKey)!).examplesLine).toBe(line);
-  await click("Undo"); await click("Redo");
+  expect(storage.get(mode.storageKey)).not.toContain("@prefix");
+  await click("Undo");
+  expect(nodes()[0]!.position.x).not.toBe(70);
+  expect(button("Undo").disabled).toBe(true);
+  await click("Redo");
   await act(async () => vi.advanceTimersByTime(801));
   expect(fromMermaid(storage.get(mode.storageKey)!).examplesLine).toBe(line);
 });

@@ -4,10 +4,10 @@ import { isRecord } from "./validation.js";
 export const EXAMPLES_PREFIX = "%% mermantics-examples ";
 export const VALUE_TYPES = ["xsd:string", "xsd:integer", "xsd:decimal", "xsd:boolean"] as const;
 export type ValueType = typeof VALUE_TYPES[number];
-export interface ClassDeclaration { box: string }
-export type Property = { id: string; source: string; target: string; label?: string } &
+export interface ClassDeclaration { box: string; iri?: string }
+export type Property = { id: string; source: string; target: string; label?: string; iri?: string } &
   ({ kind: "object" } | { kind: "datatype"; valueType: ValueType });
-export interface Individual { id: string; name: string; classes: string[] }
+export interface Individual { id: string; name: string; classes: string[]; iri?: string }
 export interface Assertion {
   id: string; subject: string; property: string;
   object: { kind: "individual"; id: string } | { kind: "literal"; value: string };
@@ -24,14 +24,25 @@ function unique<T>(xs: T[], key: (x: T) => string): boolean { return new Set(xs.
 function array<T>(x: unknown, check: (v: unknown) => v is T, key: (v: T) => string): x is T[] {
   return Array.isArray(x) && x.every(check) && unique(x, key);
 }
-function isClass(x: unknown): x is ClassDeclaration { return fields(x, ["box"]) && id(x.box); }
+function optionalIri(x: Record<string, unknown>): boolean { return !Object.hasOwn(x, "iri") || string(x.iri); }
+export function localName(entry: { iri?: string; id?: string; box?: string }): string { return entry.iri ?? entry.id ?? entry.box!; }
+export function iriProblems(entry: { iri?: string; id?: string; box?: string }, peers: { iri?: string; id?: string; box?: string }[]): string[] {
+  const name = localName(entry);
+  if (!name.trim()) return ["IRI local name must not be empty"];
+  if (!name.isWellFormed()) return ["IRI local name contains invalid Unicode"];
+  return peers.filter(p => localName(p) === name).length > 1 ? [`Duplicate IRI local name: ${name}`] : [];
+}
+export function classProblems(c: ClassDeclaration, data: Examples, boxes: Box[]): string[] {
+  return [...iriProblems(c, data.classes), ...(!boxes.some(b => b.id === c.box) ? ["Missing class box"] : [])];
+}
+function isClass(x: unknown): x is ClassDeclaration { return fields(x, ["box"], ["iri"]) && id(x.box) && optionalIri(x); }
 function isProperty(x: unknown): x is Property {
-  return isRecord(x) && fields(x, ["id", "source", "target", "kind", ...(x.kind === "datatype" ? ["valueType"] : [])], ["label"])
+  return isRecord(x) && fields(x, ["id", "source", "target", "kind", ...(x.kind === "datatype" ? ["valueType"] : [])], ["label", "iri"]) && optionalIri(x)
     && id(x.id) && id(x.source) && id(x.target) && (x.label === undefined || string(x.label))
     && (x.kind === "object" || x.kind === "datatype" && VALUE_TYPES.includes(x.valueType as ValueType));
 }
 function isIndividual(x: unknown): x is Individual {
-  return fields(x, ["id", "name", "classes"]) && id(x.id) && string(x.name)
+  return fields(x, ["id", "name", "classes"], ["iri"]) && optionalIri(x) && id(x.id) && string(x.name)
     && array(x.classes, id, v => v) && x.classes.length > 0;
 }
 function isAssertion(x: unknown): x is Assertion {
@@ -79,6 +90,7 @@ export function resolveProperty(p: Property, boxes: Box[], arrows: Arrow[]): { a
   return { arrow: matches[0] };
 }
 export function validLiteral(value: string, type: ValueType): boolean {
+  if (!value.isWellFormed()) return false;
   switch (type) {
     case "xsd:string": return true;
     case "xsd:integer": return /^[+-]?\d+$/.test(value);
@@ -87,29 +99,35 @@ export function validLiteral(value: string, type: ValueType): boolean {
   }
 }
 export interface Diagnostic { location: string; message: string }
+export function propertyProblems(p: Property, data: Examples, boxes: Box[], arrows: Arrow[]): string[] {
+  const out: string[] = iriProblems(p, data.properties);
+  const { error } = resolveProperty(p, boxes, arrows);
+  if (error) out.push(error);
+  if (p.kind === "datatype" && data.classes.some(c => c.box === p.target)) out.push("Value placeholder is also declared as a class");
+  return out;
+}
+export function individualProblems(i: Individual, data: Examples, boxes: Box[]): string[] {
+  return i.classes.filter(c => !data.classes.some(v => v.box === c) || !boxes.some(b => b.id === c))
+    .map(c => `Missing declared class: ${c}`);
+}
+export function assertionProblems(a: Assertion, d: Dataset, data: Examples): string[] {
+  const out: string[] = [];
+  if (!d.individuals.some(i => i.id === a.subject)) out.push(`Missing subject: ${a.subject}`);
+  if (a.object.kind === "individual" && !d.individuals.some(i => i.id === (a.object as { id: string }).id)) out.push(`Missing object: ${a.object.id}`);
+  const p = data.properties.find(p => p.id === a.property);
+  if (!p) out.push(`Missing property: ${a.property}`);
+  else if ((p.kind === "object") !== (a.object.kind === "individual")) out.push("Object kind does not match property");
+  else if (p.kind === "datatype" && a.object.kind === "literal" && !validLiteral(a.object.value, p.valueType)) out.push(`Invalid ${p.valueType} literal: ${a.object.value}`);
+  return out;
+}
 export function examplesDiagnostics(data: Examples, boxes: Box[], arrows: Arrow[]): Diagnostic[] {
   const out: Diagnostic[] = [];
-  const add = (location: string, message: string) => out.push({ location, message });
-  const classes = new Set(data.classes.map(c => c.box));
-  for (const c of data.classes) if (!boxes.some(b => b.id === c.box)) add(c.box, "Missing class box");
-  for (const p of data.properties) {
-    const { error } = resolveProperty(p, boxes, arrows);
-    if (error) add(p.id, error);
-    if (p.kind === "datatype" && classes.has(p.target)) add(p.id, "Value placeholder is also declared as a class");
-  }
+  const add = (location: string, messages: string[]) => out.push(...messages.map(message => ({ location, message })));
+  for (const c of data.classes) add(c.box, classProblems(c, data, boxes));
+  for (const p of data.properties) add(p.id, propertyProblems(p, data, boxes, arrows));
   for (const d of data.datasets) {
-    for (const i of d.individuals) for (const c of i.classes) {
-      if (!classes.has(c) || !boxes.some(b => b.id === c)) add(`${d.name} / ${i.name}`, `Missing declared class: ${c}`);
-    }
-    for (const a of d.assertions) {
-      const at = `${d.name} / ${a.id}`;
-      if (!d.individuals.some(i => i.id === a.subject)) add(at, `Missing subject: ${a.subject}`);
-      if (a.object.kind === "individual" && !d.individuals.some(i => i.id === (a.object as { id: string }).id)) add(at, `Missing object: ${a.object.id}`);
-      const p = data.properties.find(p => p.id === a.property);
-      if (!p) add(at, `Missing property: ${a.property}`);
-      else if ((p.kind === "object") !== (a.object.kind === "individual")) add(at, "Object kind does not match property");
-      else if (p.kind === "datatype" && a.object.kind === "literal" && !validLiteral(a.object.value, p.valueType)) add(at, `Invalid ${p.valueType} literal: ${a.object.value}`);
-    }
+    for (const i of d.individuals) add(`${d.name} / ${i.name}`, [...individualProblems(i, data, boxes), ...iriProblems(i, d.individuals)]);
+    for (const a of d.assertions) add(`${d.name} / ${a.id}`, assertionProblems(a, d, data));
   }
   return out;
 }

@@ -1,6 +1,8 @@
+import { RdfPreview } from "./RdfPreview.js";
+import { entityIri, type EntityKind, RDF_PREFIXES } from "./examplesRdf.js";
 import { useState, type FormEvent } from "react";
 import { makeId, type Arrow, type Box } from "./model.js";
-import { binding, examplesDiagnostics, readExamples, resolveProperty, VALUE_TYPES, writeExamples,
+import { binding, localName, examplesDiagnostics, readExamples, resolveProperty, VALUE_TYPES, writeExamples,
   type Assertion, type Dataset, type Examples, type Property, type ValueType } from "./examples.js";
 
 type Choice = { id: string; name: string };
@@ -17,6 +19,21 @@ function Pick({ label, value, choices, onChange, name, required = false }: {
 const form = (e: FormEvent<HTMLFormElement>) => { e.preventDefault(); return new FormData(e.currentTarget); };
 const text = (f: FormData, key: string) => String(f.get(key) ?? "");
 const nextId = (name: string, values: { id: string }[]) => makeId(name, new Set(values.map(v => v.id)));
+
+function IriField({ kind, entry, label, onChange }: {
+  kind: EntityKind; entry: { iri?: string; id?: string; box?: string }; label: string; onChange: (iri: string) => void;
+}) {
+  const [edited, setEdited] = useState(false);
+  const name = localName(entry);
+  let full = "Invalid local name";
+  try { if (name.trim()) full = entityIri(kind, name); } catch { /* diagnostic shown by validation */ }
+  return <div><label>IRI local name<input aria-label={label} value={name} onChange={e => {
+    setEdited(true); onChange(e.target.value);
+  }} /></label><code>{full}</code>
+    {edited && <p role="status">Queries that use the old IRI no longer match.</p>}
+  </div>;
+}
+const newIri = (name: string, peers: { iri?: string; id?: string; box?: string }[]) => makeId(name, new Set(peers.map(localName)));
 
 export function ExamplesPanel({ line, boxes, arrows, onChange }: {
   line?: string; boxes: Box[]; arrows: Arrow[]; onChange: (line: string | undefined) => void;
@@ -54,10 +71,11 @@ export function ExamplesPanel({ line, boxes, arrows, onChange }: {
     </ul><p>Use the fields below to repair references, or remove the affected entry.</p></div>}
     <h3>Class declarations</h3>
     {data.classes.map(c => <div key={c.box} className="example-entry">
-      <Pick label={`Class ${c.box}`} value={c.box} choices={boxChoices} onChange={box => change({ ...data, classes: data.classes.map(v => v === c ? { box } : v) })} />
+      <Pick label={`Class ${c.box}`} value={c.box} choices={boxChoices} onChange={box => change({ ...data, classes: data.classes.map(v => v === c ? { ...c, box } : v) })} />
+      <IriField kind="class" entry={c} label={`IRI local name for class ${c.box}`} onChange={iri => change({ ...data, classes: data.classes.map(v => v === c ? { ...c, iri } : v) })} />
       <button type="button" onClick={() => change({ ...data, classes: data.classes.filter(v => v !== c) })}>Remove class {boxName(c.box)}</button>
     </div>)}
-    <form onSubmit={e => { const f = form(e); change({ ...data, classes: [...data.classes, { box: text(f, "box") }] }); }}>
+    <form onSubmit={e => { const f = form(e); change({ ...data, classes: [...data.classes, { box: text(f, "box"), iri: newIri(boxes.find(b => b.id === text(f, "box"))?.data.name || "", data.classes) }] }); }}>
       <Pick label="Box to declare as class" name="box" required choices={boxChoices.filter(b => !data.classes.some(c => c.box === b.id))} />
       <button>Declare class</button>
     </form>
@@ -65,6 +83,7 @@ export function ExamplesPanel({ line, boxes, arrows, onChange }: {
     {data.properties.map(p => {
       const resolved = resolveProperty(p, boxes, arrows);
       return <fieldset key={p.id}><legend>{p.id}</legend>
+        <IriField kind="property" entry={p} label={`IRI local name for property ${p.id}`} onChange={iri => updateProperty(p.id, { ...p, iri })} />
         <p>{boxName(p.source)} → {boxName(p.target)}{p.label !== undefined ? ` (${p.label})` : ""}</p>
         <Pick label={`Relation for ${p.id}`} value={resolved.arrow?.id ?? ""} choices={arrowChoices} onChange={id => {
           const a = relations.find(a => a.id === id)!;
@@ -72,8 +91,8 @@ export function ExamplesPanel({ line, boxes, arrows, onChange }: {
           updateProperty(p.id, { ...rest, ...binding(a, arrows) });
         }} />
         <label>Property kind<select aria-label={`Kind of ${p.id}`} value={p.kind} onChange={e => {
-          const { id, source, target, label } = p;
-          const base = { id, source, target, ...(label === undefined ? {} : { label }) };
+          const { id, source, target, label, iri } = p;
+          const base = { id, source, target, ...(iri === undefined ? {} : { iri }), ...(label === undefined ? {} : { label }) };
           updateProperty(id, e.target.value === "object" ? { ...base, kind: "object" } : { ...base, kind: "datatype", valueType: "xsd:string" });
         }}><option value="object">Object property</option><option value="datatype">Datatype property</option></select></label>
         {p.kind === "datatype" && <label>Value type<select aria-label={`Value type of ${p.id}`} value={p.valueType}
@@ -85,7 +104,7 @@ export function ExamplesPanel({ line, boxes, arrows, onChange }: {
     })}
     <form onSubmit={e => {
       const f = form(e); const a = relations.find(a => a.id === text(f, "arrow")); if (!a) return;
-      const base = { id: nextId(a.data?.words || "Property", data.properties), ...binding(a, arrows) };
+      const base = { id: nextId(a.data?.words || "Property", data.properties), iri: newIri(a.data?.words || "", data.properties), ...binding(a, arrows) };
       const p: Property = text(f, "kind") === "object" ? { ...base, kind: "object" } : { ...base, kind: "datatype", valueType: text(f, "valueType") as ValueType };
       change({ ...data, properties: [...data.properties, p] });
     }}>
@@ -95,6 +114,11 @@ export function ExamplesPanel({ line, boxes, arrows, onChange }: {
       <button>Declare property</button>
     </form>
     <h3>Example datasets</h3>
+    <p>IRIs use explicit local names, falling back to IDs for older entries. Local names are percent-encoded. Display renames never change them. Labels are annotations for people, not formal meaning.</p>
+    <dl>{(["", "p", "i"] as const).map(prefix => <div key={prefix}>
+      <dt><code>{prefix}:</code> ({prefix === "" ? "class local names" : prefix === "p" ? "property local names" : "individual local names"})</dt>
+      <dd><code>{RDF_PREFIXES[prefix]}</code></dd>
+    </div>)}</dl>
     <form onSubmit={e => { const f = form(e); const name = text(f, "name"); change({ ...data, datasets: [...data.datasets, { id: nextId(name, data.datasets), name, individuals: [], assertions: [] }] }); }}>
       <label>New dataset name<input name="name" required /></label><button>Add dataset</button>
     </form>
@@ -105,6 +129,7 @@ export function ExamplesPanel({ line, boxes, arrows, onChange }: {
         <button type="button" onClick={() => change({ ...data, datasets: data.datasets.filter(v => v.id !== d.id) })}>Remove dataset {d.name}</button>
         <h4>Individuals</h4>
         {d.individuals.map(i => <div key={i.id} className="example-entry">
+          <IriField kind="individual" entry={i} label={`IRI local name for individual ${d.id} / ${i.id}`} onChange={iri => updateDataset({ ...d, individuals: d.individuals.map(v => v.id === i.id ? { ...v, iri } : v) })} />
           <label>Individual name<input aria-label={`Name of ${i.id}`} value={i.name} onChange={e => updateDataset({ ...d, individuals: d.individuals.map(v => v.id === i.id ? { ...v, name: e.target.value } : v) })} /></label>
           <label>Explicit classes<select multiple aria-label={`Classes of ${i.id}`} value={i.classes} onChange={e => {
             const classes = Array.from(e.target.selectedOptions, o => o.value);
@@ -116,7 +141,7 @@ export function ExamplesPanel({ line, boxes, arrows, onChange }: {
         </div>)}
         <form onSubmit={e => {
           const f = form(e); const classes = f.getAll("classes").map(String); if (!classes.length) return;
-          const name = text(f, "name"); updateDataset({ ...d, individuals: [...d.individuals, { id: nextId(name, d.individuals), name, classes }] });
+          const name = text(f, "name"); updateDataset({ ...d, individuals: [...d.individuals, { id: nextId(name, d.individuals), name, classes, iri: newIri(name, d.individuals) }] });
         }}>
           <label>New individual name<input name="name" required /></label>
           <label>Choose classes<select name="classes" multiple required aria-label={`Classes for new individual in ${d.id}`} defaultValue={[]}>
@@ -146,6 +171,7 @@ export function ExamplesPanel({ line, boxes, arrows, onChange }: {
           <Pick label="Object individual (object property)" name="object" choices={d.individuals} />
           <label>Literal text (datatype property)<input name="value" /></label><button>Add assertion</button>
         </form>
+        <RdfPreview data={data} dataset={d} boxes={boxes} arrows={arrows} />
       </fieldset>;
     })}
   </section>;
