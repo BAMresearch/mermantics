@@ -13,6 +13,7 @@ import {
 } from "@xyflow/react";
 import { useCallback, useEffect, useMemo, useRef, useState, type DragEvent } from "react";
 
+import type { Submission } from "../gitlab/submission.js";
 import { applyPositions, DocumentWork } from "./document.js";
 
 import logo from "../../../assets/mermantics-logo.svg";
@@ -139,7 +140,7 @@ const deselect = <T extends { selected?: boolean }>(x: T): T => ({ ...x, selecte
  * The canvas for one section (process modelling, or materials science and engineering).
  * Switching sections mounts a new App, so each section starts from its own saved diagram.
  */
-export function App({ mode, onHome }: { mode: Mode; onHome: () => void }) {
+export function App({ mode, onHome, onSubmit }: { mode: Mode; onHome: () => void; onSubmit?: (draft: Submission) => void }) {
   const EXAMPLES = mode.examples;
   // Design options (computations section): all options, which one is on the canvas, the workshop's use case.
   const [opts, setOpts] = useState<OptionsState | null>(() => (mode.options ? readState(savedDiagram(mode.storageKey)) : null));
@@ -1091,6 +1092,14 @@ export function App({ mode, onHome }: { mode: Mode; onHome: () => void }) {
           </div>
           <div className="bar-group">
             <button type="button" aria-label="Import" title="Import" onClick={() => fileInput.current?.click()}><ToolbarIcon name="import" /><span className="toolbar-label">Import</span></button>
+            <button type="button" className="submit-design-trigger" disabled={!ready || comparing} onClick={() => {
+              if (loading.current !== null || opened.current === null) return;
+              const mermaid = textNow();
+              store(mermaid);
+              onSubmit?.({ title: "", description: "", mermaid, mode: mode.id,
+                section: `${mode.title}${holding.current ? ` · ${viewName(currentOption, holding.current.view)}` : ""}`,
+                version: __APP_VERSION__ });
+            }}>Submit design</button>
             <ToolbarMenu label="Export" icon="export">
               <button type="button" onClick={download}>Mermaid diagram <span className="toolbar-format">.mmd</span></button>
               <button type="button" disabled={exporting} onClick={() => void exportImage("png")}

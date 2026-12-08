@@ -1661,3 +1661,20 @@ test("an explicit shape cancels manual classification and prevents recovery from
   expect(nodes()[0]!.data.kind).toBe("other");
   expect(mocks.supers).toHaveBeenCalledTimes(1);
 });
+
+test("Submit design captures the current canvas and saves it before leaving", async () => {
+  vi.stubGlobal("__APP_VERSION__", "test-version");
+  const onSubmit = vi.fn();
+  await act(async () => {
+    app = createRoot(container);
+    app.render(createElement(App, { mode: plain, onHome: () => {}, onSubmit }));
+  });
+  await act(async () => nodes()[0]!.data.onRename!("Ready to submit"));
+  const button = Array.from(container.querySelectorAll("button")).find((b) => b.textContent === "Submit design")!;
+  await act(async () => button.click());
+  expect(onSubmit).toHaveBeenCalledTimes(1);
+  const draft = onSubmit.mock.calls[0]![0];
+  expect(draft).toMatchObject({ title: "", description: "", mode: plain.id, section: plain.title, version: "test-version" });
+  expect(draft.mermaid).toBe(storage.get(plain.storageKey));
+  expect(fromMermaid(draft.mermaid).boxes.length).toBe(nodes().length);
+});

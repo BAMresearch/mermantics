@@ -125,7 +125,7 @@ npm run build      # into dist/, for the path /mermantics/
 npm run preview    # serve dist/ locally to try the build
 ```
 
-`dist/` is a plain static site: no server code and no special headers. Pushing to `main`
+`dist/` is a plain static site: no server code. The production HTML includes a Content Security Policy (see below). Pushing to `main`
 builds and deploys it with `.github/workflows/pages.yml` (only when `web/`, `assets/` or the
 workflow change).
 
@@ -220,3 +220,85 @@ updaters, so IDs chosen later in the same React batch never repeat them. Clicked
 at commit time so they do not overlap. Document replacement discards pending insertions; failures
 leave the graph and metadata intact. The lifecycle tests control completion order and verify the
 saved Mermaid round trip.
+
+## Submit a design to BAM GitLab
+
+The canvas **Submit design** dialog sends the current canvas (the current option/view in
+Semantic Pattern Design), title, optional description, section and app version to
+`eboydas/mermantics-db` as an issue labelled `submission`. The normal flow uses the
+GitLab API without showing an issue form. Everything runs in the browser; there is no
+backend or client secret and no additional dependency.
+
+Public settings live together in `src/gitlab/config.ts`. The registered OAuth application
+must be non-confidential with scope `api`. The production redirect is
+`https://bamresearch.github.io/mermantics/`; the development redirect is
+`http://localhost:5173/`. Register these exact URLs in GitLab (including the trailing slash),
+or update the config to match your registration. The development server must use that
+host and port; `127.0.0.1` is a different origin. GitLab must permit cross-origin requests
+for `/oauth/token`, `/oauth/revoke` and `/api/v4` from the app's origin.
+
+```bash
+cd web
+npm run dev -- --host localhost --port 5173 --strictPort
+```
+
+Manual checks:
+
+1. Open `http://localhost:5173/`, choose a section and edit a diagram. Click **Submit design**,
+   enter a title and optional description, then submit. Sign in to BAM GitLab and approve
+   access. If the browser asks about leaving the canvas, allow it to continue signing in.
+2. On return, confirm the same section opens, the dialog says **Thanks, your design was
+   submitted**, and the URL no longer contains `code` or `state`. Check the issue in GitLab:
+   title, description, Mermaid source, version/section and `submission` label should match.
+3. Submit again in the same tab: it must authorize again. In the network panel, check
+   the sequence: token exchange, one issue POST, token revocation. No refresh request
+   or token storage should occur. Block `/oauth/revoke`: a successful issue must still
+   show success, plus a warning to revoke access in GitLab (do not resubmit it).
+4. Cancel GitLab consent, or block GitLab requests in browser developer tools. Confirm a
+   plain-language error and the **Open the prefilled GitLab form instead** link. That link
+   is the fallback and requires submitting the issue manually in GitLab. Network failures
+   and server errors can have uncertain outcomes: check the project before retrying to
+   avoid duplicates. Very large diagrams may exceed a browser/server URL length limit
+   when using this fallback; use the Mermaid export to copy the source if needed.
+5. Close the dialog with Escape and check that focus returns to the canvas button. Try a
+   narrow/mobile viewport. Verify that the editor appears only after callback cleanup.
+
+Only PKCE verifiers, authorization state and the pending submission use `sessionStorage`
+to survive the redirect. Authorization state expires after ten minutes and is consumed
+once, before exchanging a code. Access tokens stay in a local variable, are used for one
+issue request, and are immediately sent to `/oauth/revoke`, including after issue failure.
+Refresh tokens are discarded and never used. Old stored tokens from earlier versions are
+removed on startup; removing a stored token does not revoke it on the server.
+
+The editor mounts after exchange, submission and revocation finish. No issue request is
+automatically retried, including on 401. On success with failed revocation, the dialog
+reports success and a separate warning; on failure the draft stays available for recovery.
+The GitLab session on GitLab itself is unaffected. Test the public client's revocation and
+CORS support against BAM GitLab before deployment; automated tests mock GitLab and create
+no real issues. Never add a client secret to this browser app.
+
+Revocation is best effort: a closed tab, failed network, or lost token response can leave a
+server token valid until expiry or manual revocation. Memory-only storage and delayed editor
+mounting reduce exposure but do not protect against already-running malicious JavaScript.
+`tests/submission.test.ts` checks PKCE, callback validation/cleanup, one-shot API requests,
+revocation on success/failure, revocation warnings and absence of token storage.
+
+### Browser content security
+
+Vite bundles dependencies locally and `package-lock.json` is tracked; there are no CDN
+scripts. Diagram labels and source are rendered as React text, without `innerHTML`,
+`dangerouslySetInnerHTML` or HTML interpretation. Mermaid syntax is parsed by our own
+parser and drawn by React Flow: the Mermaid rendering library and its `securityLevel`
+setting are not used. If a Mermaid renderer is added later, keep it in strict mode.
+
+Production builds inject a CSP meta tag before scripts, including
+`connect-src 'self' https://git.bam.de` and `script-src 'self'`. Inline scripts, eval,
+objects, base URL overrides and native form submissions are blocked. Inline styles are
+allowed for React Flow positioning; data/blob images are allowed for picture exports.
+The ontology and workers are served locally. The CSP is not injected in Vite development
+mode, which needs its own inline preamble and WebSocket connection. Use `npm run build`
+and `npm run preview` to test production CSP at `/mermantics/`.
+
+A meta CSP works on GitHub Pages but cannot enforce `frame-ancestors`; a host supporting
+response headers can additionally set `frame-ancestors 'none'`. CSP is defense in depth,
+not a substitute for safe rendering or dependency review.

@@ -581,3 +581,28 @@ button, input, select, textarea { font: inherit; color: inherit; }
 .validation-stale .box.has-error, .validation-stale .box.has-warning { border-style: dashed; }
 .validation-stale .box .badge { opacity: 0.65; filter: saturate(0.45); }
 .validation-stale .react-flow__edge.validation-problem { opacity: 0.55; }
+
+/* Submission stays inside the app; the browser handles modal focus and the backdrop. */
+.submit-design {
+  width: min(440px, calc(100vw - 48px));
+  max-height: calc(100dvh - 48px);
+  overflow: auto;
+  padding: 24px;
+  border: 1px solid var(--line);
+  border-radius: 12px;
+  color: var(--text);
+  background: var(--panel, #fff);
+  box-shadow: 0 16px 60px #0003;
+}
+.submit-design::backdrop { background: #0006; }
+.submit-design h2 { margin-top: 0; }
+.submit-design .field { margin: 16px 0; }
+.submit-design input, .submit-design textarea { box-sizing: border-box; width: 100%; }
+.submit-design .row { justify-content: flex-end; margin-top: 20px; }
+.submit-design [role="alert"] { overflow-wrap: anywhere; }
+.editor-toolbar .bar-group > .submit-design-trigger { width: auto; white-space: nowrap; }
+.submit-design textarea { border: 1px solid var(--line); border-radius: 8px; padding: 7px 9px; font: inherit; resize: vertical; }
+.submit-design button { border: 1px solid var(--line); border-radius: 8px; background: #fff; padding: 7px 12px; cursor: pointer; }
+.submit-design button[type="submit"] { background: var(--accent); color: #fff; }
+.submit-design button:disabled { opacity: .5; cursor: default; }
+.submit-design a { color: var(--accent); }
