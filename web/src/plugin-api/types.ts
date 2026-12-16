@@ -1,3 +1,4 @@
+import type { ComponentType } from "react";
 import type { Shape } from "../canvas/palette.js";
 
 export interface Example {
@@ -28,7 +29,20 @@ export interface WorkspaceContribution<Id extends string = string> {
   readonly mode: Mode<Id>;
 }
 
+export interface PageContribution {
+  readonly id: string;
+  readonly urlId: string;
+  readonly title: string;
+  readonly description: string;
+  readonly component: ComponentType;
+}
+
+export type Destination<Id extends string = string> =
+  | { kind: "workspace"; contribution: WorkspaceContribution<Id> }
+  | { kind: "page"; contribution: PageContribution };
+
 export interface MermanticsPlugin<Id extends string = string> {
   readonly id: string;
   readonly workspaces: readonly WorkspaceContribution<Id>[];
+  readonly pages?: readonly PageContribution[];
 }

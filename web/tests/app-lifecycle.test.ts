@@ -84,7 +84,8 @@ import * as recovery from "../src/canvas/recovery.js";
 import { BUILT_IN, MINE_KEY, loadMine, readUses } from "../src/canvas/patterns.js";
 import { Start } from "../src/canvas/Start.js";
 import { App } from "../src/canvas/App.js";
-import { MODES, type Mode } from "../src/canvas/mode.js";
+import type { Mode } from "../src/plugin-api/types.js";
+import { defaultRegistry, MODES, workspaces } from "./helpers/defaultWorkspaces.js";
 import { readState } from "../src/canvas/options.js";
 import { fromMermaid, toMermaid } from "../src/canvas/model.js";
 
@@ -104,7 +105,7 @@ const deferred = <T,>() => {
 };
 const nodes = (): Box[] => mocks.nodes;
 const click = async (label: string) => act(async () => { container.querySelector<HTMLButtonElement>(`button[aria-label="${label}"]`)!.click(); });
-const mount = async (mode = plain) => act(async () => { app = createRoot(container); app.render(createElement(App, { mode, onHome: () => {} })); });
+const mount = async (mode = plain) => act(async () => { app = createRoot(container); app.render(createElement(App, { mode, workspaces, onHome: () => {} })); });
 const flushFrames = () => { const pending = frames.splice(0); pending.forEach((f) => f(0)); };
 
 beforeEach(() => {
@@ -218,10 +219,10 @@ test("details use the effective width after layout changes and retain preference
   expect(mocks.flowProps.edges[0].selected).toBe(true);
   expect(toMermaid(nodes(), mocks.flowProps.edges)).toBe(documentBefore);
   await click("Collapse details panel");
-  await act(async () => { mocks.narrow = true; layoutWidth = 900; app.render(createElement(App, { mode, onHome: () => {} })); });
+  await act(async () => { mocks.narrow = true; layoutWidth = 900; app.render(createElement(App, { mode, workspaces, onHome: () => {} })); });
   expect(container.querySelector(".details-resizer")).toBeNull();
   expect(container.querySelector<HTMLElement>("#details-panel")!.hidden).toBe(false);
-  await act(async () => { mocks.narrow = false; layoutWidth = 901; app.render(createElement(App, { mode, onHome: () => {} })); });
+  await act(async () => { mocks.narrow = false; layoutWidth = 901; app.render(createElement(App, { mode, workspaces, onHome: () => {} })); });
   expect(container.querySelector<HTMLElement>("#details-panel")!.hidden).toBe(true);
   await act(async () => container.querySelector<HTMLButtonElement>(".details-reopen")!.click());
   expectWidth(345);
@@ -1161,7 +1162,8 @@ test.each([false, true])("recovery download flushes a pending edit even if stora
   const download = vi.spyOn(recovery, "downloadRecovery").mockImplementation(() => {});
   fail = !recovers;
   await act(async () => [...container.querySelectorAll("button")].find((b) => b.textContent === "Download recovery copy")!.click());
-  const entries = download.mock.calls[0]![0];
+  const [catalogue, entries] = download.mock.calls[0]!;
+  expect(catalogue).toBe(workspaces);
   expect(entries.find((p) => p.key === plain.storageKey)!.text).toContain("Newest edit before debounce");
   expect(pendingSaves()).toHaveLength(recovers ? 0 : 1);
 });
@@ -1214,13 +1216,13 @@ test.each(["frontmatter", "legacy source"])("pattern %s survives real import/sav
   await act(async () => [...container.querySelectorAll("button")].find((b) => b.textContent === "Download recovery copy")!.click());
   expect(blob).toBeDefined();
   const backup = await blob!.text();
-  expect(recovery.readRecovery(backup)).toHaveLength(2);
+  expect(recovery.readRecovery(workspaces, backup)).toHaveLength(2);
   await act(async () => app.unmount());
   // Simulate a reload: remove both the retained writes and all browser copies.
   fail = false;
   vi.stubGlobal("sessionStorage", { getItem: (k: string) => storage.get(k) ?? null, setItem: (k: string, v: string) => storage.set(k, v) });
   retrySaves(); mine.clear(); storage.clear();
-  await act(async () => { app = createRoot(container); app.render(createElement(Start, { onChoose: () => {} })); });
+  await act(async () => { app = createRoot(container); app.render(createElement(Start, { registry: defaultRegistry, onChoose: () => {} })); });
   const restoreInput = container.querySelector<HTMLInputElement>('input[type="file"]')!;
   Object.defineProperty(restoreInput, "files", { value: [{ name: "recovery.json", text: async () => backup }] });
   await act(async () => restoreInput.dispatchEvent(new Event("change", { bubbles: true })));
@@ -1265,7 +1267,7 @@ test("a pattern file read finishing after unmount cannot overwrite restored patt
   await act(async () => app.unmount());
 
   const restored = JSON.stringify([BUILT_IN[1]!.text]);
-  recovery.restoreRecovery(recovery.recoveryFile([{ area: "local", key: MINE_KEY, text: restored }]));
+  recovery.restoreRecovery(workspaces, recovery.recoveryFile([{ area: "local", key: MINE_KEY, text: restored }]));
   write.mockClear();
   await act(async () => pending.resolve(BUILT_IN[2]!.text));
 
@@ -1651,7 +1653,7 @@ test("pattern lab opens a domain-neutral pattern and recovers its latest edits",
   await act(async () => vi.advanceTimersByTime(801));
   const text = storage.get(mode.storageKey)!;
   expect(text).toContain("My pattern concept");
-  expect(recovery.readRecovery(recovery.recoveryFile([
+  expect(recovery.readRecovery(workspaces, recovery.recoveryFile([
     { area: "session", key: mode.storageKey, text },
   ]))[0]!.text).toBe(text);
 });

@@ -1,12 +1,12 @@
-import { MODES } from "./mode.js";
+import type { WorkspaceContribution } from "../plugin-api/types.js";
 import { validateRecoveryDiagram } from "./recoveryDiagram.js";
 import { isRecord } from "./validation.js";
 import { MINE_KEY, importPattern, isPatternSource, readMeta, readMine, storedPatterns } from "./patterns.js";
 import { type PendingSave, writeStored } from "./persistence.js";
 
-export function recoveryLabel(entry: PendingSave): string {
+export function recoveryLabel(workspaces: readonly WorkspaceContribution[], entry: PendingSave): string {
   return entry.area === "local" ? "Custom patterns"
-    : Object.values(MODES).find((m) => m.storageKey === entry.key)?.title ?? "Diagram";
+    : workspaces.find(({ mode }) => mode.storageKey === entry.key)?.mode.title ?? "Diagram";
 }
 
 export function recoveryFile(entries: readonly PendingSave[]): string {
@@ -31,7 +31,7 @@ export function recoverySources(entries: readonly PendingSave[]): string[] {
 }
 
 /** Validate the complete file before allowing any storage writes. Never accept arbitrary storage keys. */
-export function readRecovery(text: string): PendingSave[] {
+export function readRecovery(workspaces: readonly WorkspaceContribution[], text: string): PendingSave[] {
   try {
     const raw: unknown = JSON.parse(text);
     if (!isRecord(raw) || raw.format !== "mermantics-recovery" || (raw.version !== 1 && raw.version !== 2)
@@ -63,8 +63,8 @@ export function readRecovery(text: string): PendingSave[] {
           });
         });
       } else if (entry.area === "session") {
-        const mode = Object.values(MODES).find((m) => m.storageKey === entry.key);
-        if (!mode) throw new Error("Unknown diagram destination.");
+        const mode = workspaces.find(({ mode }) => mode.storageKey === entry.key)?.mode;
+        if (!mode) throw new Error(`Unknown diagram destination "${entry.key}" in this application.`);
         inContext(mode.title, () => validateRecoveryDiagram(text));
       } else throw new Error("Unknown recovery destination.");
       return { area: entry.area, key: entry.key, text } as PendingSave;
@@ -74,18 +74,18 @@ export function readRecovery(text: string): PendingSave[] {
   }
 }
 
-export function restoreRecovery(text: string): void {
-  const entries = readRecovery(text);
+export function restoreRecovery(workspaces: readonly WorkspaceContribution[], text: string): void {
+  const entries = readRecovery(workspaces, text);
   for (const entry of entries) writeStored(entry.area, entry.key, entry.text);
 }
 
-export function downloadRecovery(entries: readonly PendingSave[]): void {
+export function downloadRecovery(workspaces: readonly WorkspaceContribution[], entries: readonly PendingSave[]): void {
   // Older collections may contain source accepted before strict import validation. Preserve
   // that source as an inert item rather than making the entire recovery file unrestorable.
   const prepared = entries.map((entry) => entry.area === "local" && entry.key === MINE_KEY
     ? { ...entry, text: JSON.stringify(storedPatterns(readMine(JSON.parse(entry.text)))) } : entry);
   const text = recoveryFile(prepared);
-  readRecovery(text); // never offer a recovery download that this application cannot restore
+  readRecovery(workspaces, text); // never offer a recovery download that this application cannot restore
   const url = URL.createObjectURL(new Blob([text], { type: "application/json" }));
   const link = document.createElement("a");
   link.href = url;

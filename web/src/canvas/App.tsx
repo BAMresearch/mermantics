@@ -34,7 +34,7 @@ import { openbisLayout } from "./openbisLayout.js";
 import { NARROW, TOUCH, useMedia } from "./media.js";
 import { emptyUseCase, fromMermaid, makeId, toMermaid, type Arrow, type ArrowData, type Box, type BoxData, type Problem,
          type UseCase } from "./model.js";
-import type { Mode } from "./mode.js";
+import type { Mode, WorkspaceContribution } from "../plugin-api/types.js";
 import { SaveNotice } from "./SaveNotice.js";
 import { onLeaving, saveDiagram, savedDiagram } from "./saved.js";
 import { checkStatus, Compare, OptionBar, OptionPanel, TermsTree } from "./OptionsPanel.js";
@@ -140,7 +140,11 @@ const deselect = <T extends { selected?: boolean }>(x: T): T => ({ ...x, selecte
  * The canvas for one section (process modelling, or materials science and engineering).
  * Switching sections mounts a new App, so each section starts from its own saved diagram.
  */
-export function App({ mode, onHome }: { mode: Mode; onHome: () => void }) {
+export function App({ mode, workspaces, onHome }: {
+  mode: Mode;
+  workspaces: readonly WorkspaceContribution[];
+  onHome: () => void;
+}) {
   const EXAMPLES = mode.examples;
   // Design options (computations section): all options, which one is on the canvas, the workshop's use case.
   const [opts, setOpts] = useState<OptionsState | null>(() => (mode.options ? readState(savedDiagram(mode.storageKey)) : null));
@@ -1152,7 +1156,7 @@ export function App({ mode, onHome }: { mode: Mode; onHome: () => void }) {
         <div className="bar-spacer" />
       </header>
 
-      <SaveNotice flush={saveNow} />
+      <SaveNotice workspaces={workspaces} flush={saveNow} />
 
       {mode.options && opts && (
         <OptionBar options={opts.options} current={opts.current} onGo={goTo}

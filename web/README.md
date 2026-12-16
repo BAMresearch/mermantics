@@ -19,24 +19,64 @@ npm run dev        # http://localhost:5173/
 `npm run dev` and `npm run build` first download PMDco 3.1.2 into `.cache/` (once) and copy
 it to `public/ontology/`, so the page can load it. Neither copy is committed.
 
-## Workspace plugins
+## Composing the application
 
-A plugin is a trusted TypeScript descriptor that contributes one or more workspaces
-at build time. The contracts in `src/plugin-api/types.ts` reuse the editor's `Mode`
-configuration. The plugin ID names the module, `mode.id` identifies the workspace
-inside the editor, and `urlId` is the public `?mode=` value. For example, the
-`pattern-lab` plugin contributes `comp` at `?mode=pattern-lab`.
+The browser entry point in `src/canvas/main.tsx` mounts `MermanticsApp` with
+`defaultPlugins` from `src/plugins/default.ts`. To select a different set, pass
+trusted TypeScript descriptors to the same host. For example, an entry point
+in `src/` can combine the process editor with a standalone page.
 
-To register a workspace, follow `src/plugins/process/index.ts`. Supply its palette,
-examples, flags and stable storage keys, then import the plugin in
-`src/plugins/default.ts` and add it to the array in start-page order.
-`src/plugin-api/registry.ts` checks IDs for uniqueness within each category and
-checks diagram keys in session storage separately from relation keys in local
-storage. Custom patterns remain shared across workspaces.
+```tsx
+import "@xyflow/react/dist/style.css";
+import "./canvas/canvas.css";
+import { createRoot } from "react-dom/client";
+import { MermanticsApp } from "./app/MermanticsApp.js";
+import type { MermanticsPlugin } from "./plugin-api/types.js";
+import { processPlugin } from "./plugins/process/index.js";
 
-The shared editor still handles document state, editing, Mermaid import and export,
-storage, recovery, ontology checks and domain-specific behavior. The registry
-selects configurations only.
+const guide: MermanticsPlugin = {
+  id: "guide",
+  workspaces: [],
+  pages: [{
+    id: "intro", urlId: "getting-started", title: "Guide",
+    description: "Learn how to get started.",
+    component: () => <h1>Getting started</h1>,
+  }],
+};
+
+createRoot(document.getElementById("root")!).render(
+  <MermanticsApp plugins={[processPlugin, guide]} />
+);
+```
+
+With `npm run dev`, open `/tests/fixtures/alternative.html` to try this composition.
+Each plugin can contribute workspaces, pages or both. The start page follows
+plugin order, listing each plugin's workspaces before its pages. For a workspace
+descriptor with palettes, examples, flags and storage keys, see `src/plugins/process/index.ts`.
+
+The plugin ID identifies the module. Each workspace has a `mode.id` and each page
+has an `id`. All public `urlId` values share one namespace in `src/plugin-api/registry.ts`.
+The host resolves `?mode=` against this composition only. In the default app,
+`?mode=pattern-lab` opens workspace `comp`. Missing or unavailable URLs open the
+start page. The host handles navigation, leave warnings and the failed-save notice.
+Standalone pages get a home button and mount without the editor or React Flow provider.
+
+The host reserves the local keys for custom patterns, the old section preference
+and the wheel setting in `src/canvas/storageKeys.ts`. The registry checks workspace
+diagram keys in session storage separately from relation keys in local storage.
+Recovery accepts registered diagram destinations and the shared custom-pattern
+collection. An unavailable destination rejects the whole file before any writes.
+
+Use one application and one plugin composition per browser document. **Changing
+the composition requires a page reload.** Before reloading, use **Retry save**
+until the warning clears or **Download recovery copy**. Unmounting the host leaves
+failed saves in memory, and a different composition may reject their destinations.
+Restore a recovery copy in a composition that includes all affected workspaces.
+
+The editor still owns document state, editing, Mermaid import and export,
+persistence, ontology checks and domain behavior. There is no document interaction
+API or independently distributed package yet. Selecting a subset does not guarantee
+bundle isolation.
 
 ## Test
 
@@ -192,11 +232,17 @@ Click a box to edit its full details in the side panel, or double-click it to re
 on the canvas. Enter or clicking away saves the name; Esc cancels. Saved edits update
 the Mermaid source and rerun checks in sections that support checking.
 
-The canvas has four sections, set up in `src/canvas/mode.ts`: Model anything (plain
-shapes and relations, no ontology, no checks), Explore PMDco (PMDco,
-checked as you draw), BAM Data Store (openBIS object types, no ontology) and Pattern Design Lab
-(domain-neutral concepts, relationships and reusable patterns). The start page picks one; `?mode=process`,
-`?mode=mse`, `?mode=datastore` or `?mode=pattern-lab` in the URL opens a section directly. Each
+[The default composition](src/plugins/default.ts) selects four workspaces.
+Each plugin module defines its workspace and public URL.
+
+| Workspace | Direct link | Features |
+|---|---|---|
+| [Model anything](src/plugins/process/index.ts) | `?mode=process` | Plain shapes and relations, no ontology or checks |
+| [Explore PMDco](src/plugins/pmdco/index.ts) | `?mode=mse` | PMDco checks as you draw |
+| [BAM Data Store](src/plugins/datastore/index.ts) | `?mode=datastore` | openBIS object types, no ontology |
+| [Pattern Design Lab](src/plugins/pattern-lab/index.ts) | `?mode=pattern-lab` | Domain-neutral concepts, relationships and reusable patterns |
+
+Choose a section on the start page or open it directly using its URL parameter. Each
 section keeps its own diagram in the browser tab (`src/canvas/saved.ts`): reloading or going
 back to the page keeps it, a new tab starts from the current examples, and nothing is kept
 until something is changed. Closing a tab that holds work asks first.

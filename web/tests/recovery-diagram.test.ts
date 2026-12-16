@@ -3,7 +3,7 @@ import { validateRecoveryDiagram } from "../src/canvas/recoveryDiagram.js";
 import { emptyUseCase, fromMermaid, toMermaid } from "../src/canvas/model.js";
 import { BUILT_IN, instantiate, patternFromSelection } from "../src/canvas/patterns.js";
 import { freshState } from "../src/canvas/options.js";
-import { MODES } from "../src/canvas/mode.js";
+import { MODES, workspaces } from "./helpers/defaultWorkspaces.js";
 import { readRecovery, recoveryFile } from "../src/canvas/recovery.js";
 import { MAX_POSITION_COORDINATE } from "../src/canvas/validation.js";
 
@@ -88,12 +88,12 @@ test("exported workshop metadata and a pattern with deleted boxes remain recover
 test.each(["", "flowchart LR\n", ...MODES.comp.examples.map((example) => example.text)])(
   "pattern lab diagrams can be recovered (%j)", (text) => {
     const entries = [{ area: "session" as const, key: MODES.comp.storageKey, text }];
-    expect(readRecovery(recoveryFile(entries))).toEqual(entries);
+    expect(readRecovery(workspaces, recoveryFile(entries))).toEqual(entries);
   },
 );
 
 test("workshop options cannot be restored as a pattern lab diagram", () => {
-  expect(() => readRecovery(recoveryFile([
+  expect(() => readRecovery(workspaces, recoveryFile([
     { area: "session", key: MODES.comp.storageKey, text: JSON.stringify(freshState()) },
   ]))).toThrow("Pattern Design Lab: Invalid flowchart header");
 });
