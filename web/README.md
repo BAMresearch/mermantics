@@ -19,6 +19,25 @@ npm run dev        # http://localhost:5173/
 `npm run dev` and `npm run build` first download PMDco 3.1.2 into `.cache/` (once) and copy
 it to `public/ontology/`, so the page can load it. Neither copy is committed.
 
+## Workspace plugins
+
+A plugin is a trusted TypeScript descriptor that contributes one or more workspaces
+at build time. The contracts in `src/plugin-api/types.ts` reuse the editor's `Mode`
+configuration. The plugin ID names the module, `mode.id` identifies the workspace
+inside the editor, and `urlId` is the public `?mode=` value. For example, the
+`pattern-lab` plugin contributes `comp` at `?mode=pattern-lab`.
+
+To register a workspace, follow `src/plugins/process/index.ts`. Supply its palette,
+examples, flags and stable storage keys, then import the plugin in
+`src/plugins/default.ts` and add it to the array in start-page order.
+`src/plugin-api/registry.ts` checks IDs for uniqueness within each category and
+checks diagram keys in session storage separately from relation keys in local
+storage. Custom patterns remain shared across workspaces.
+
+The shared editor still handles document state, editing, Mermaid import and export,
+storage, recovery, ontology checks and domain-specific behavior. The registry
+selects configurations only.
+
 ## Test
 
 ```bash

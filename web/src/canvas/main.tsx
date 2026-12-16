@@ -5,8 +5,9 @@ import { ReactFlowProvider } from "@xyflow/react";
 import { StrictMode, useState } from "react";
 import { createRoot } from "react-dom/client";
 
+import { defaultRegistry } from "../plugins/default.js";
 import { App } from "./App.js";
-import { initialMode, MODES, rememberMode, type ModeId } from "./mode.js";
+import { initialMode, rememberMode, type ModeId } from "./mode.js";
 import { warnBeforeLeaving } from "./saved.js";
 import { Start } from "./Start.js";
 
@@ -19,11 +20,12 @@ function Root() {
     rememberMode(id);
     setMode(id);
   };
-  if (!mode) return <Start onChoose={choose} />;
+  const workspace = mode && defaultRegistry.byId(mode);
+  if (!workspace) return <Start onChoose={choose} />;
   return (
     // A new provider and App per section, so nothing carries over from the other one.
     <ReactFlowProvider key={mode}>
-      <App mode={MODES[mode]} onHome={() => choose(null)} />
+      <App mode={workspace.mode} onHome={() => choose(null)} />
     </ReactFlowProvider>
   );
 }

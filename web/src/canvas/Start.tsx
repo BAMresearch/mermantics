@@ -1,8 +1,9 @@
 import { useEffect, useRef, useState } from "react";
+import { defaultRegistry } from "../plugins/default.js";
 import { SaveNotice } from "./SaveNotice.js";
 import { readRecovery, recoveryLabel, recoverySources, restoreRecovery } from "./recovery.js";
 import logo from "../../../assets/mermantics-logo.svg";
-import { MODES, type ModeId } from "./mode.js";
+import type { ModeId } from "./mode.js";
 
 /** The start page: pick a section. */
 export function Start({ onChoose }: { onChoose: (id: ModeId) => void }) {
@@ -30,8 +31,8 @@ export function Start({ onChoose }: { onChoose: (id: ModeId) => void }) {
       </section>
       <h1>What do you want to model?</h1>
       <div className="start-cards">
-        {(["process", "mse", "datastore", "comp"] as const).map((id) => {
-          const m = MODES[id];
+        {defaultRegistry.workspaces.map(({ mode: m }) => {
+          const { id } = m;
           return (
             <button type="button" key={id} className={`start-card start-${id}`} onClick={() => onChoose(id)}>
               <b>{m.title}</b>
