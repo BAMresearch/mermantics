@@ -1,12 +1,13 @@
 import { useEffect, useRef, useState } from "react";
-import { defaultRegistry } from "../plugins/default.js";
+import type { Registry } from "../plugin-api/registry.js";
+import type { Destination } from "../plugin-api/types.js";
 import { SaveNotice } from "./SaveNotice.js";
 import { readRecovery, recoveryLabel, recoverySources, restoreRecovery } from "./recovery.js";
 import logo from "../../../assets/mermantics-logo.svg";
-import type { ModeId } from "./mode.js";
 
 /** The start page: pick a section. */
-export function Start({ onChoose }: { onChoose: (id: ModeId) => void }) {
+export function Start({ registry, onChoose }: { registry: Registry; onChoose: (destination: Destination) => void }) {
+  const { workspaces } = registry;
   const input = useRef<HTMLInputElement>(null);
   const readGeneration = useRef(0);
   useEffect(() => () => { readGeneration.current++; }, []);
@@ -14,7 +15,7 @@ export function Start({ onChoose }: { onChoose: (id: ModeId) => void }) {
   const [message, setMessage] = useState("");
   return (
     <div className="start">
-      <SaveNotice />
+      <SaveNotice workspaces={workspaces} />
       <img className="start-logo" src={logo} alt="mermantics" />
       <section className="start-scope" aria-labelledby="start-scope-title">
         <h2 id="start-scope-title">What it is, and what it isn&apos;t</h2>
@@ -31,13 +32,16 @@ export function Start({ onChoose }: { onChoose: (id: ModeId) => void }) {
       </section>
       <h1>What do you want to model?</h1>
       <div className="start-cards">
-        {defaultRegistry.workspaces.map(({ mode: m }) => {
-          const { id } = m;
+        {registry.destinations.map((destination) => {
+          const item = destination.kind === "workspace" ? destination.contribution.mode : destination.contribution;
+          const action = destination.kind === "page" ? "Open page"
+            : destination.contribution.mode.options ? "Compare the options" : "Start drawing";
           return (
-            <button type="button" key={id} className={`start-card start-${id}`} onClick={() => onChoose(id)}>
-              <b>{m.title}</b>
-              <span>{m.description}</span>
-              <span className="start-go">{m.options ? "Compare the options →" : "Start drawing →"}</span>
+            <button type="button" key={destination.contribution.urlId} className={`start-card start-${item.id}`}
+                    onClick={() => onChoose(destination)}>
+              <b>{item.title}</b>
+              <span>{item.description}</span>
+              <span className="start-go">{action} →</span>
             </button>
           );
         })}
@@ -54,8 +58,9 @@ export function Start({ onChoose }: { onChoose: (id: ModeId) => void }) {
           try {
             const text = await file.text();
             if (generation !== readGeneration.current) return;
-            const entries = readRecovery(text);
-            setBackup({ text, name: file.name, labels: entries.map(recoveryLabel), sources: recoverySources(entries) });
+            const entries = readRecovery(workspaces, text);
+            const labels = entries.map((entry) => recoveryLabel(workspaces, entry));
+            setBackup({ text, name: file.name, labels, sources: recoverySources(entries) });
           } catch (error) {
             if (generation === readGeneration.current) setMessage((error as Error).message);
           }
@@ -66,7 +71,7 @@ export function Start({ onChoose }: { onChoose: (id: ModeId) => void }) {
           <p>Restore {backup.labels.join(", ")}? This replaces the current work in those sections or the custom-pattern collection.</p>
           <button type="button" onClick={() => {
             try {
-              restoreRecovery(backup.text);
+              restoreRecovery(workspaces, backup.text);
               setBackup(null);
               setMessage("Recovery copy restored. Open a section to continue. Any browser save failures are shown above.");
             } catch (error) { setMessage((error as Error).message); }

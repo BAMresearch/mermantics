@@ -9,7 +9,7 @@
 
 import { pendingSaves, readStored, writeStored } from "./persistence.js";
 
-import { MODES } from "./mode.js";
+import type { WorkspaceContribution } from "../plugin-api/types.js";
 
 export function saveDiagram(key: string, text: string) {
   return writeStored("session", key, text);
@@ -20,9 +20,9 @@ export function savedDiagram(key: string): string | null {
 }
 
 /** Is there work in this tab, in any section, that closing the tab would lose? */
-export function hasWork(): boolean {
+export function hasWork(workspaces: readonly WorkspaceContribution[]): boolean {
   if (pendingSaves().length) return true;
-  try { return Object.values(MODES).some((m) => sessionStorage.getItem(m.storageKey) !== null); } catch { return false; }
+  try { return workspaces.some(({ mode }) => sessionStorage.getItem(mode.storageKey) !== null); } catch { return false; }
 }
 
 /**
@@ -42,12 +42,17 @@ function saveBeforeLeaving(): boolean {
 }
 
 /** Ask before the tab is closed or left while it holds work. Browsers show their own wording. */
-export function warnBeforeLeaving() {
-  window.addEventListener("beforeunload", (e) => {
-    if (!saveBeforeLeaving() && !hasWork()) return;
+export function warnBeforeLeaving(workspaces: readonly WorkspaceContribution[]) {
+  function beforeUnload(e: BeforeUnloadEvent) {
+    if (!saveBeforeLeaving() && !hasWork(workspaces)) return;
     e.preventDefault();
     e.returnValue = ""; // older browsers need this as well
-  });
+  }
+  window.addEventListener("beforeunload", beforeUnload);
   // Some browsers (on phones especially) leave without beforeunload; save then too.
-  window.addEventListener("pagehide", () => { saveBeforeLeaving(); });
+  window.addEventListener("pagehide", saveBeforeLeaving);
+  return () => {
+    window.removeEventListener("beforeunload", beforeUnload);
+    window.removeEventListener("pagehide", saveBeforeLeaving);
+  };
 }

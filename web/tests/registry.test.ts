@@ -75,3 +75,35 @@ test("host reservations prevent diagram and relation collisions in their own sto
   const registry = createRegistry([first], { local: [storageKey], session: [relationsKey] });
   expect(registry.byId("alpha")).toBe(alpha);
 });
+
+const page = { id: "guide", urlId: "help", title: "Guide", description: "", component: () => null };
+const pagesOnly = { id: "docs", workspaces: [], pages: [page] };
+
+test("page-only and mixed plugins preserve plugin and contribution order", () => {
+  const other = { ...page, id: "about", urlId: "info" };
+  const registry = createRegistry([pagesOnly, { ...first, pages: [other] }]);
+  expect(registry.pages).toEqual([page, other]);
+  expect(registry.destinations.map((d) => d.contribution)).toEqual([page, beta, alpha, other]);
+  expect(registry.pageById("guide")).toBe(page);
+  expect(registry.pageByUrlId("info")).toBe(other);
+  expect(registry.resolve("help")).toEqual({ kind: "page", contribution: page });
+  expect(registry.resolve("open-beta")).toEqual({ kind: "workspace", contribution: beta });
+  expect(registry.resolve("guide")).toBeUndefined();
+  expect(registry.byUrlId("help")).toBeUndefined();
+  expect(registry.pageByUrlId("open-beta")).toBeUndefined();
+});
+
+test.each([
+  [{ ...page, urlId: "different" }, /Duplicate page ID "guide"/],
+  [{ ...page, id: "different" }, /Duplicate URL ID "help"/],
+  [{ ...page, id: "bad id" }, /Invalid page ID/],
+  [{ ...page, id: "other", urlId: "" }, /Invalid URL ID/],
+])("rejects conflicting or invalid pages (%s)", (other, error) => {
+  expect(() => createRegistry([pagesOnly, { ...first, pages: [other] }])).toThrow(error);
+});
+
+test("pages and workspaces share a URL namespace in either registration order", () => {
+  const conflict = { ...pagesOnly, pages: [{ ...page, urlId: alpha.urlId }] };
+  expect(() => createRegistry([first, conflict])).toThrow(/URL ID "open-alpha".*docs.*first/);
+  expect(() => createRegistry([conflict, first])).toThrow(/URL ID "open-alpha".*first.*docs/);
+});

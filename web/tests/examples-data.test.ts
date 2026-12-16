@@ -7,7 +7,7 @@ import { History, snapshotOf } from "../src/canvas/history.js";
 import { validateRecoveryDiagram } from "../src/canvas/recoveryDiagram.js";
 import { BUILT_IN, instantiate, patternFromSelection, remapInsertion } from "../src/canvas/patterns.js";
 import { readRecovery, recoveryFile } from "../src/canvas/recovery.js";
-import { MODES } from "../src/canvas/mode.js";
+import { MODES, workspaces } from "./helpers/defaultWorkspaces.js";
 
 const diagram = fromMermaid('flowchart TB\nPerson["Person"]\nOrganization["Organization"]\nAgeValue["Age"]\nPerson -. "member of" .-> Organization\nPerson -. "age" .-> AgeValue');
 const sample = (): Examples => ({ version: 1, classes: [{ box: "Person" }, { box: "Organization" }], properties: [
@@ -33,7 +33,7 @@ test("several datasets survive serialization, reload, history and recovery", () 
   expect(readExamples(reopened.examplesLine).data).toEqual(data);
   expect(() => validateRecoveryDiagram(save(line))).not.toThrow();
   const entries = [{ area: "session" as const, key: MODES.comp.storageKey, text: save(line) }];
-  expect(readRecovery(recoveryFile(entries))).toEqual(entries);
+  expect(readRecovery(workspaces, recoveryFile(entries))).toEqual(entries);
   const h = new History(); h.reset(snapshotOf(diagram.boxes, diagram.arrows, [], diagram.useCase));
   h.record(snapshotOf(diagram.boxes, diagram.arrows, [], diagram.useCase, line));
   expect(h.undo()!.examplesLine).toBeUndefined();
@@ -138,7 +138,7 @@ test("explicit IRI local names survive version 1 serialization, history and reco
   expect(readExamples(fromMermaid(save(line)).examplesLine).data).toEqual(data);
   expect(() => validateRecoveryDiagram(save(line))).not.toThrow();
   const entries = [{ area: "session" as const, key: MODES.comp.storageKey, text: save(line) }];
-  expect(readRecovery(recoveryFile(entries))).toEqual(entries);
+  expect(readRecovery(workspaces, recoveryFile(entries))).toEqual(entries);
   const h = new History(); h.reset(snapshotOf(diagram.boxes, diagram.arrows, [], diagram.useCase));
   h.record(snapshotOf(diagram.boxes, diagram.arrows, [], diagram.useCase, line));
   expect(h.undo()!.examplesLine).toBeUndefined(); expect(h.redo()!.examplesLine).toBe(line);
