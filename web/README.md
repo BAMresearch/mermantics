@@ -67,8 +67,13 @@ diagram keys in session storage separately from relation keys in local storage.
 Recovery accepts registered diagram destinations and the shared custom-pattern
 collection. An unavailable destination rejects the whole file before any writes.
 
-Mount one application per browser document. The composition stays fixed until
-unmount. The editor still owns document state, editing, Mermaid import and export,
+Use one application and one plugin composition per browser document. **Changing
+the composition requires a page reload.** Before reloading, use **Retry save**
+until the warning clears or **Download recovery copy**. Unmounting the host leaves
+failed saves in memory, and a different composition may reject their destinations.
+Restore a recovery copy in a composition that includes all affected workspaces.
+
+The editor still owns document state, editing, Mermaid import and export,
 persistence, ontology checks and domain behavior. There is no document interaction
 API or independently distributed package yet. Selecting a subset does not guarantee
 bundle isolation.
@@ -227,11 +232,17 @@ Click a box to edit its full details in the side panel, or double-click it to re
 on the canvas. Enter or clicking away saves the name; Esc cancels. Saved edits update
 the Mermaid source and rerun checks in sections that support checking.
 
-The canvas has four sections, set up in `src/canvas/mode.ts`: Model anything (plain
-shapes and relations, no ontology, no checks), Explore PMDco (PMDco,
-checked as you draw), BAM Data Store (openBIS object types, no ontology) and Pattern Design Lab
-(domain-neutral concepts, relationships and reusable patterns). The start page picks one; `?mode=process`,
-`?mode=mse`, `?mode=datastore` or `?mode=pattern-lab` in the URL opens a section directly. Each
+[The default composition](src/plugins/default.ts) selects four workspaces.
+Each plugin module defines its workspace and public URL.
+
+| Workspace | Direct link | Features |
+|---|---|---|
+| [Model anything](src/plugins/process/index.ts) | `?mode=process` | Plain shapes and relations, no ontology or checks |
+| [Explore PMDco](src/plugins/pmdco/index.ts) | `?mode=mse` | PMDco checks as you draw |
+| [BAM Data Store](src/plugins/datastore/index.ts) | `?mode=datastore` | openBIS object types, no ontology |
+| [Pattern Design Lab](src/plugins/pattern-lab/index.ts) | `?mode=pattern-lab` | Domain-neutral concepts, relationships and reusable patterns |
+
+Choose a section on the start page or open it directly using its URL parameter. Each
 section keeps its own diagram in the browser tab (`src/canvas/saved.ts`): reloading or going
 back to the page keeps it, a new tab starts from the current examples, and nothing is kept
 until something is changed. Closing a tab that holds work asks first.
