@@ -1,7 +1,10 @@
 import type { MermanticsPlugin, WorkspaceContribution } from "./types.js";
 
 /** Validate the whole composition before exposing any of its lookups. */
-export function createRegistry<Id extends string>(plugins: readonly MermanticsPlugin<Id>[]) {
+export function createRegistry<Id extends string>(
+  plugins: readonly MermanticsPlugin<Id>[],
+  reserved: { readonly session?: readonly string[]; readonly local?: readonly string[] } = {},
+) {
   const owners = new Map<string, string>();
   const byId = new Map<string, WorkspaceContribution<Id>>();
   const byUrlId = new Map<string, WorkspaceContribution<Id>>();
@@ -15,6 +18,9 @@ export function createRegistry<Id extends string>(plugins: readonly MermanticsPl
     if (previous) throw new Error(`Duplicate ${key} in ${owner}, already registered by ${previous}`);
     owners.set(key, owner);
   }
+
+  for (const key of reserved.session ?? []) claim("session key", key, "host");
+  for (const key of reserved.local ?? []) claim("local key", key, "host");
 
   for (const [index, plugin] of plugins.entries()) {
     claim("plugin ID", plugin.id, `plugin #${index + 1}`);

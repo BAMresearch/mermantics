@@ -65,3 +65,13 @@ test.each(["", " ", "bad id", "a/b", "?mode=x"])("rejects invalid identifiers %j
   expect(() => register({ ...first, workspaces: [workspace(id)] })).toThrow(/Invalid workspace ID/);
   expect(() => register({ ...first, workspaces: [{ ...alpha, urlId: id }] })).toThrow(/Invalid URL ID/);
 });
+
+test("host reservations prevent diagram and relation collisions in their own storage area", () => {
+  const { storageKey, relationsKey } = alpha.mode;
+  expect(() => createRegistry([first], { session: [storageKey] }))
+    .toThrow(/session key "diagram-alpha".*"alpha".*host/);
+  expect(() => createRegistry([first], { local: [relationsKey] }))
+    .toThrow(/local key "relations-alpha".*"alpha".*host/);
+  const registry = createRegistry([first], { local: [storageKey], session: [relationsKey] });
+  expect(registry.byId("alpha")).toBe(alpha);
+});

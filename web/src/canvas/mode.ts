@@ -1,3 +1,4 @@
+import { OLD_CHOSEN_KEY } from "./storageKeys.js";
 import { defaultRegistry } from "../plugins/default.js";
 import type { Mode as WorkspaceMode } from "../plugin-api/types.js";
 
@@ -12,9 +13,6 @@ function hasAllModes(index: Partial<Record<ModeId, Mode>>): index is Record<Mode
 }
 if (!hasAllModes(modes)) throw new Error("Incomplete workspace index");
 export const MODES: Readonly<Record<ModeId, Mode>> = Object.freeze(modes);
-
-// Earlier versions remembered the last section here and skipped the start page; it is cleared.
-const OLD_CHOSEN_KEY = "mermantics-mode";
 
 /** A plain or unrecognized link always opens the start page. */
 export function initialMode(): ModeId | null {

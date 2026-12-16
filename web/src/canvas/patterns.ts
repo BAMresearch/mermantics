@@ -10,6 +10,7 @@
 
 import { hasStrings, isRecord } from "./validation.js";
 import { validateRecoveryDiagram } from "./recoveryDiagram.js";
+import { MINE_KEY } from "./storageKeys.js";
 import { readStored, writeStored } from "./persistence.js";
 
 import { fromMermaid, makeId, toMermaid, type Arrow, type Box, type Problem } from "./model.js";
@@ -117,7 +118,7 @@ export const BUILT_IN: Pattern[] = [inputsOutputs, processChain, measurement, ro
 
 // ---- my patterns, kept in this browser ----------------------------------------------------
 
-export const MINE_KEY = "mermantics-my-patterns";
+export { MINE_KEY };
 
 /** The same boundary for new imports and recovery of active patterns. */
 export function importPattern(text: string): Pattern {

@@ -10,12 +10,11 @@
 import { Panel, useReactFlow, useStore } from "@xyflow/react";
 import { useEffect, useState } from "react";
 
+import { WHEEL_KEY } from "./storageKeys.js";
 import { MOD } from "./history.js";
 
 /** What scrolling with the wheel or two fingers does on the canvas. */
 export type WheelMode = "zoom" | "move";
-
-const WHEEL_KEY = "mermantics.wheel";
 
 export function loadWheelMode(): WheelMode {
   try { return localStorage.getItem(WHEEL_KEY) === "move" ? "move" : "zoom"; } catch { return "zoom"; }

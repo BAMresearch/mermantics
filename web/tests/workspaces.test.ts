@@ -7,7 +7,8 @@ import { initialMode, MODES, rememberMode } from "../src/canvas/mode.js";
 import { readRecovery, recoveryLabel, restoreRecovery } from "../src/canvas/recovery.js";
 import { hasWork, savedDiagram } from "../src/canvas/saved.js";
 import { Start } from "../src/canvas/Start.js";
-import { defaultRegistry } from "../src/plugins/default.js";
+import { createRegistry } from "../src/plugin-api/registry.js";
+import { defaultRegistry, reservedStorage } from "../src/plugins/default.js";
 
 const expected = [
   ["process", "process", "Model anything", "mermantics-process-canvas", "mermantics-process-relations"],
@@ -63,3 +64,13 @@ test.each(["", "?other=1", "?mode=", "?mode=comp", "?mode=unknown"])("opens home
   expect(initialMode()).toBeNull();
   expect(localStorage.getItem("mermantics-mode")).toBeNull();
 });
+
+test.each(["mermantics-my-patterns", "mermantics-mode", "mermantics.wheel"])(
+  "the default host reserves %s only in local storage", (key) => {
+    const register = (mode: typeof MODES.process) => createRegistry([
+      { id: "example", workspaces: [{ urlId: "example", mode }] },
+    ], reservedStorage);
+    expect(() => register({ ...MODES.process, relationsKey: key })).toThrow(/local key.*host/);
+    expect(register({ ...MODES.process, storageKey: key }).byId("process")).toBeDefined();
+  },
+);
